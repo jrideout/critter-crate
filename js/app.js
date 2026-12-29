@@ -1,0 +1,37 @@
+// What ties the modes together: saving, daily stamps, rewards, the story, and the score strip the flat modes use.
+const MODES = [['crate', 'Crate Rescue', 'Free the animal', 'new animals'], ['stacks', 'Critter Stacks', 'Reunite families', 'relatives'], ['snack', 'Snack Snapper', 'Cut the rope', 'hearts'], ['trio', 'Tray Trio', 'Pack three alike', 'meadow things'], ['drop', 'Critter Drop', 'Drop and snuggle', 'cloud fluff']];
+const DAILY = [5, 10, 15, 20, 30];                                   // cloud fluff for the first, second, ... different mode won today
+const ISLES = [40, 120, 240, 400];                                   // cloud fluff that lifts each new island
+const THINGS = ['a little bed', 'a lantern', 'a beach ball', 'a bench', 'a tent', 'a swing', 'a bookshelf', 'a picnic blanket', 'a kite', 'a drum', 'a teddy bear', 'a second bed', 'a big umbrella', 'a music box'];
+const KEEPS = [                                                      // what turns up in the lost luggage, and a line of story
+  ['Music box', '“For whoever finds this: wind it gently. The tune is the one the wind hums on Mint Grove.”'], ['Red mitten', '“One mitten, no name. Small enough for a cloud, if clouds had hands.”'], ['Sky Post map', '“Every route passes the same grey spot. Someone has written: who lives here?”'], ['Tiny telescope', '“From the pier you can see everyone’s windows light up at night. He watches them too.”'],
+  ['Jar of stardust', '“Swept from Starry Point after the big gust. It still sneezes when you shake it.”'], ['Unsent letter', '“Dear Anyone, is it warm where you are? Yours, N.”'], ['Packling badge', '“First rule of the Packlings: hold on tight. Second rule: know when to let go.”'], ['Knitted scarf', '“It took forty balls of red wool. I hope it reaches him before winter.”'], ['Snack recipe', '“Rainbow buns. Makes twelve, or one if a red panda is helping.”'], ['Paper boat', '“Folded from a weather report: cloudy, with a chance of company.”'],
+  ['Night light', '“Shaped like a small moon, for someone who doesn’t like the dark.”'], ['Old photograph', '“Everyone waving from the pier. In the corner, a little cloud, waving back.”']
+];
+const App = {
+  calm: false, S: null, afterWin: null,
+  init(S) { this.S = S; S.modes = S.modes || {}; for (const m of ['stacks', 'snack', 'trio']) { const q = S.modes[m] = S.modes[m] || {}; q.done = q.done || {}; q.tries = q.tries || {}; } S.modes.drop = S.modes.drop || { best: 0 }; S.fam = S.fam || {}; for (const k of ['hearts', 'fluff', 'things']) S[k] = S[k] || 0; S.keeps = S.keeps || []; S.fed = S.fed || {}; S.day = S.day || { d: '', won: [] }; S.taught = S.taught || []; },
+  today() { const d = new Date(), k = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); if (this.S.day.d !== k) this.S.day = { d: k, won: [], chest: false }; return this.S.day; },
+  next(m) { const d = this.S.modes[m].done; let i = 0; while (d[i]) i++; return i; }, tries(m, i) { return this.S.modes[m].tries[i] || 0; }, best() { return this.S.modes.drop.best || 0; },
+  isles() { return ISLES.filter(n => this.S.fluff >= n).length; },
+  // The first win of the day in a mode earns a stamp and a growing bonus. Returns lines to show on the win card, never in the middle of play.
+  stamp(m) { const d = this.today(); if (d.won.includes(m)) return []; d.won.push(m); const n = DAILY[d.won.length - 1], was = this.isles(); this.S.fluff += n; if (d.won.length === 5) d.chest = true; this.keep(); return [`Daily stamp ${d.won.length} of 5: +${n} cloud fluff`, ...(this.isles() > was ? ['A new island has joined your meadow!'] : [])]; },
+  earlyWin(m) { this.pending = [...(this.pending || []), ...this.stamp(m)]; },
+  win(m, level, stars, line, extra) {
+    const S = this.S, out = []; if (m === 'drop') { const f = Math.max(1, Math.round(level / 60)) + (extra || 0) * 3, was = this.isles(); S.modes.drop.best = Math.max(this.best(), level); S.fluff += f; out.push('+' + f + ' cloud fluff'); if (this.isles() > was) out.push('A new island has joined your meadow!'); out.push(...(this.pending || []), ...(stars ? this.stamp(m) : [])); this.pending = null; }
+    else { const q = S.modes[m], first = !q.done[level], before = q.done[level] || 0; q.done[level] = Math.max(before, stars); q.tries[level] = 0; if (m === 'snack') { const n = Math.max(first ? 1 : 0, stars - before); if (n) { S.hearts += n; out.push('+' + n + (n > 1 ? ' hearts' : ' heart') + ' to give in the meadow'); } } if (m === 'trio' && first) { const t = THINGS[S.things % THINGS.length]; if (S.things < THINGS.length) out.push('Unpacked ' + t + ' for the meadow'); else { S.fluff += 4; out.push('+4 cloud fluff'); } S.things++; } if (m === 'stacks') { const n = this.met2 || 0; if (n) out.push(n + (n > 1 ? ' relatives' : ' relative') + ' reunited'); this.met2 = 0; } out.push(...this.stamp(m)); }
+    this.keep(); this.card(m, level, stars, line, out);
+  },
+  reunite(i) { this.S.fam[i] = (this.S.fam[i] || 0) + 1; this.met2 = (this.met2 || 0) + 1; this.keep(); },
+  lose(title, m, level, save) { Sound.lose(); const ops = [['Try again', () => { const q = this.S.modes[m]; q.tries[level] = (q.tries[level] || 0) + 1; this.keep(); this.play(m, level); }, 'coral']]; if (save) ops.unshift([save[0], save[1]]); this.ask(title, save ? save[2] : 'So close! A fresh deal might be kinder.', ops); },
+  teach(k, text, force) { const seen = this.S.taught.includes(k); if (!seen) { this.S.taught.push(k); this.keep(); } if (!seen || force) this.say(text, 6500); },
+  found(n) { const l = Object.keys(this.S.done).map(Number).filter(i => i < 24); return l.length ? l[n % l.length] : [3, 0, 2, 1][n % 4]; },   // who is hungry today: one of the animals you rescued
+  // The strip at the top and the buttons at the bottom of a flat mode.
+  hud(o) {
+    const $ = id => document.getElementById(id); $('mlv').textContent = o.title || 'Level ' + (o.level + 1); $('minf').textContent = o.info; $('minf').classList.toggle('low', !!o.low); const v = o.bar, marks = o.marks || [1 / 3, 2 / 3, 1]; $('mbar').hidden = v === null; if (v !== null) { $('mfill').style.width = Math.min(1, v) * 100 + '%'; $('mbar').querySelectorAll('svg').forEach((q, i) => { q.style.left = marks[i] * 98 + '%'; q.classList.toggle('on', v >= marks[i] - .001); q.classList.toggle('gone', i >= 3 - (o.lost || 0) && i > 0); }); }
+    const g = $('goals'); g.replaceChildren(); if (o.text) { const s = document.createElement('p'); s.textContent = o.text; g.append(s); } for (const [im, t, ok] of o.goals) { const s = document.createElement('span'), c = document.createElement('canvas'); c.width = c.height = 88; c.getContext('2d').drawImage(im, 0, 0, 88, 88); s.append(c, t); if (ok) s.className = 'ok'; g.append(s); } g.hidden = !o.goals.length && !o.text;
+    $('mfoot').replaceChildren(...o.buttons.map(([t, f, off]) => { const b = document.createElement('button'); b.textContent = t; b.disabled = !!off; b.onclick = () => { Sound.wake(); f(); }; return b; }));
+  },
+  tip: false, touched() { if (this.tip) { this.tip = false; clearTimeout(this.sayT); this.sayT = setTimeout(() => { document.getElementById('msay').classList.add('bye'); }, 1500); } },   // a tip steps aside once you start playing
+  sayT: 0, say(t, ms) { clearTimeout(this.sayT); const e = document.getElementById(document.body.dataset.s === 'play' ? 'say' : 'msay'); e.textContent = t; e.classList.remove('bye'); this.tip = !!ms && ms > 6000; if (ms) this.sayT = setTimeout(() => { e.textContent = ''; }, ms); }
+};
