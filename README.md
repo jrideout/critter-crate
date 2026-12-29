@@ -4,4 +4,8 @@ A cute puzzle game for phones and laptops, with five modes: Crate Rescue, Critte
 
 Plain HTML, CSS and JavaScript with no build step. Open `index.html` through any web server.
 
-Uses [three.js](https://threejs.org) (MIT) and the Fredoka font (SIL Open Font License). Their licenses are in `licenses/`.
+## License
+
+Critter Crate is released under the [MIT License](LICENSE).
+
+It includes work by others, which keeps its own license: [three.js](https://threejs.org) (MIT, `licenses/three.js.txt`) and the Fredoka font in `fonts/` (SIL Open Font License, `licenses/fredoka-font.txt`). The MIT License above does not cover the font.
