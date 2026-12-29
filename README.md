@@ -1,8 +1,57 @@
 # Critter Crate
 
-A cute puzzle game for phones and laptops, with five modes: Crate Rescue, Critter Stacks, Snack Snapper, Tray Trio and Critter Drop.
+A cute puzzle game for phones and laptops. Nimbus, a small and lonely cloud, sneezed and scattered the Sky Post's parcels. Find the baby animals inside and bring them home to the meadow.
 
-Plain HTML, CSS and JavaScript with no build step. Open `index.html` through any web server.
+**[Play Critter Crate](https://jrideout.github.io/critter-crate/)**: free, in your browser, with nothing to download.
+
+![Four Critter Crate screens: the title, Crate Rescue, Tray Trio and Critter Drop](docs/screenshot.png)
+
+## Install it on your phone
+
+Critter Crate can sit on your home screen, open full screen and play offline.
+
+**iPhone or iPad**
+
+1. Open [the game](https://jrideout.github.io/critter-crate/) in Safari.
+2. Tap Share. If you don't see it, tap the **•••** button first.
+3. Tap **Add to Home Screen**. You may need to scroll down.
+4. If you see **Open as Web App**, leave it on, then tap **Add**.
+
+**Android**
+
+1. Open [the game](https://jrideout.github.io/critter-crate/) in Chrome.
+2. Tap the **⋮** menu, then **Add to Home screen**.
+3. Tap **Install** or **Add**.
+
+Open it once from the new icon while you're online, so it can save itself for offline play. Progress is stored on your device. On an iPhone, the home screen version keeps its own progress, separate from Safari.
+
+No sound on an iPhone? Check Silent Mode.
+
+## How to play
+
+Tap or drag with a finger, or use a mouse on a laptop. All five games are open from the start.
+
+| Game | What to do |
+| --- | --- |
+| **Crate Rescue** | Tap a cube and it flies the way its arrow points. Drag to spin the crate, clear a path and free the animal before you run out of moves. |
+| **Critter Stacks** | Drag a stack onto the board. Touching stacks with the same animal on top hop together. |
+| **Snack Snapper** | Swipe across the rope to cut it and drop the snack to the hungry animal. Collect stars on the way. |
+| **Tray Trio** | Tap the bright tiles to pack them in the suitcase. Three alike clear, so don't let it fill up. |
+| **Critter Drop** | Slide to aim and let go to drop. Two alike snuggle into a bigger friend. |
+
+Win each game once a day for bonus fluff and a Lost Luggage chest.
+
+## Run it yourself
+
+It's plain HTML, CSS and JavaScript with no build step. Serve the folder with any web server:
+
+```sh
+git clone https://github.com/jrideout/critter-crate.git
+cd critter-crate
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>.
 
 ## License
 
