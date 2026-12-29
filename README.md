@@ -47,18 +47,29 @@ The animals you rescue move into your meadow. Earn stars to unlock hats for them
 
 ## Run it yourself
 
-It's plain HTML, CSS and JavaScript with no build step. Serve the folder with any web server:
+The game is written in TypeScript and built with [Vite](https://vite.dev). You need [Node.js](https://nodejs.org) 22.12 or newer.
 
 ```sh
 git clone https://github.com/jrideout/critter-crate.git
 cd critter-crate
-python3 -m http.server 8000
+npm install
+npm run dev
 ```
 
-Then open <http://localhost:8000>.
+Then open the address it prints. Changes to the code show up as you save them.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Runs the game while you work on it |
+| `npm run build` | Makes the finished game in `dist/` |
+| `npm test` | Checks the rules of every game, and that ten years of daily puzzles stay the same |
+| `npm run e2e` | Plays the finished game in a browser (run `npm run build` first, and `npx playwright install chromium` once) |
+| `npm run check` | Everything above that has to pass before a change goes live |
+
+The code is in `src/`, and pictures, fonts and icons are in `public/`. GitHub Actions tests every pull request. When a change reaches `main` and the tests pass, it goes live.
 
 ## License
 
 Critter Crate is released under the [MIT License](LICENSE).
 
-It includes work by others, which keeps its own license: [three.js](https://threejs.org) (MIT, `licenses/three.js.txt`) and the Fredoka font in `fonts/` (SIL Open Font License, `licenses/fredoka-font.txt`). The MIT License above does not cover the font.
+It includes work by others, which keeps its own license: [three.js](https://threejs.org) (MIT, `public/licenses/three.js.txt`) and the Fredoka font in `public/fonts/` (SIL Open Font License, `public/licenses/fredoka-font.txt`). The MIT License above does not cover the font.

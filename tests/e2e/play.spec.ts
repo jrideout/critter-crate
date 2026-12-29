@@ -1,0 +1,179 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './site';
+
+// Solves a crate by tapping it on screen, always taking the solver's next step from wherever the crate is now.
+async function solveCrate(page: Page) {
+  await page.waitForFunction(() => __crate.anims === 0, null, { timeout: 60_000 });
+  return page.evaluate(async () => {
+    const C = __crate,
+      tried: Record<number, boolean> = {};
+    for (let n = 0; n < 300; n++) {
+      const G = C.G;
+      if (!G.s.left.size) return 'won';
+      const plan = G.p.solve(G.s, 6000);
+      if (!Array.isArray(plan)) return 'solver says ' + plan;
+      let id = plan[0],
+        view = C.viewFor(id);
+      const b = G.p.blocks[id];
+      if ((!view || tried[id]) && b.k === 'friend') view = C.viewFor((id = b.mate));
+      if (!view) return 'no way to see cube ' + id;
+      Object.assign(C.orbit, { yaw: view.yaw, pitch: view.pitch, vy: 0, vp: 0, aim: null });
+      C.under(0, 0); // points the camera
+      const at = C.home(G.p.blocks[id]).project(C.cam),
+        x = ((at.x + 1) / 2) * innerWidth,
+        y = ((1 - at.y) / 2) * innerHeight,
+        hit = C.under(x, y);
+      if (hit?.userData.id !== id) tried[id] = true;
+      C.press(x, y);
+      if (n % 5 === 0) await new Promise(r => setTimeout(r, 0));
+    }
+    return 'gave up';
+  });
+}
+
+const MET = { story: true, app: true, met: ['sleepy', 'friend', 'shy', 'dizzy'] };
+
+for (const level of [1, 9, 15, 25])
+  test(`Crate Rescue: level ${level} can be won by tapping`, async ({ page, start }) => {
+    await start({ ...MET, done: {} });
+    await page.evaluate(i => __crate.openLevel(i), level - 1);
+    expect(await solveCrate(page)).toBe('won');
+    await expect(page.locator('body')).toHaveAttribute('data-s', 'won');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('critter-crate')!).done)).toHaveProperty(String(level - 1));
+  });
+
+test('Puzzle of the Day: win it, see the result, and keep the streak', async ({ page, start }) => {
+  await page.clock.setFixedTime(new Date('2027-01-06T10:00:00'));
+  await start({ ...MET, done: { 0: 3 }, days: { 120823: { m: 40, o: 0, n: 3, t: 1, k: 4, q: '00000000' } } });
+  await page.locator('#play').tap();
+  await page.locator('#today').tap();
+  await expect(page.locator('#lv')).toHaveText('Puzzle 9');
+  await page.clock.resume();
+  expect(await solveCrate(page)).toBe('won');
+  await expect(page.locator('#got')).toContainText('5 days in a row!');
+  await page.locator('#wmap').tap();
+  await expect(page.locator('#result')).toContainText('Critter Crate, Puzzle of the Day 9');
+});
+
+// Plays one level of a flat game with real pointer events on the canvas. Time is stepped by hand, so slow test machines play the same game.
+function playFlat([mode, level]: [string, number]) {
+  const C = __crate,
+    { Flat, Modes } = C,
+    M = Modes[mode],
+    board = document.getElementById('board')!,
+    veil = document.getElementById('veil')!;
+  const send = (type: string, x: number, y: number) => {
+    const top = document.elementFromPoint(x, y);
+    if (type === 'pointerdown' && top !== board) throw new Error(`covered by ${top?.id || top?.className} at ${x},${y}`);
+    board.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, pointerType: 'touch', bubbles: true }));
+  };
+  const tap = (x: number, y: number) => (send('pointerdown', x, y), send('pointerup', x, y));
+  const drag = (x: number, y: number, a: number, b: number) => {
+    send('pointerdown', x, y);
+    for (let i = 1; i <= 8; i++) send('pointermove', x + ((a - x) * i) / 8, y + ((b - y) * i) / 8);
+    send('pointerup', a, b);
+  };
+  const run = (n = 1) => {
+    while (n-- && veil.hidden) Flat.frame(1 / 60);
+  };
+  const turns: Record<string, (n: number) => void> = {
+    stacks(n) {
+      if (M.busy || M.over) return run(6);
+      const top = (s: string[]) => s[s.length - 1];
+      let best: [number, number, any] | null = null;
+      M.G.tray.forEach((t: string[] | null, i: number) => {
+        if (t)
+          for (const c of M.G.free()) {
+            const near = M.G.near(c).filter((q: any) => q.s.length),
+              same = near.filter((q: any) => top(q.s) === top(t)).length,
+              score = same * 10 - (near.length - same) + Math.random();
+            if (!best || score > best[0]) best = [score, i, c];
+          }
+      });
+      const [, i, c] = best!,
+        from = M.tray[i],
+        to = M.xy(c);
+      if (n % 2) drag(from.x, from.y, to.x, to.y + 58);
+      else {
+        tap(from.x, from.y);
+        tap(to.x, to.y);
+      }
+      run(3);
+    },
+    trio() {
+      if (M.over || M.fly.length) return run(8);
+      const t = M.G.hint(400);
+      if (!t) return document.querySelector<HTMLButtonElement>('#mfoot button')!.click();
+      const at = M.G.shelf.includes(t) ? M.shelfAt(M.G.shelf.indexOf(t)) : M.at(t);
+      tap(at.x, at.y);
+      run(20);
+    },
+    snack() {
+      if (M.over) return run(6);
+      const s = M.sim,
+        def = M.def,
+        step = def.plan[M.at],
+        X = (x: number) => M.ox + x * M.k,
+        Y = (y: number) => M.oy + y * M.k;
+      if (step && s.t >= step[0] - 1e-6) {
+        const [, what, i] = step;
+        if (what === 'cut') {
+          const p = M.ropePts(s.ropes[i], s.x, s.y),
+            [a, b] = [p[5], p[6]],
+            mx = X((a[0] + b[0]) / 2),
+            my = Y((a[1] + b[1]) / 2),
+            dx = a[1] - b[1],
+            dy = b[0] - a[0],
+            q = 9 / Math.hypot(dx, dy);
+          drag(mx - dx * q, my - dy * q, mx + dx * q, my + dy * q);
+        } else if (what === 'puff') tap(X(def.puff[i][0] + def.puff[i][2] * 22), Y(def.puff[i][1]));
+        else tap(X(def.ropes[i].a[0]), Y(def.ropes[i].a[1]));
+      }
+      run();
+    },
+    drop() {
+      if (M.over || M.wait) return run(4);
+      const S = M.S,
+        same = S.b.filter((q: any) => q.k === S.now).sort((a: any, b: any) => a.y - b.y)[0],
+        x = M.ox + (same ? same.x : 40 + ((S.now * 70) % 220)) * M.k,
+        y = M.oy + M.k * 150;
+      send('pointerdown', x - 20, y);
+      send('pointermove', x, y);
+      send('pointerup', x, y);
+      run(4);
+    }
+  };
+  return (async () => {
+    C.play(mode, level);
+    run(5);
+    for (let n = 1; n < 6000; n++) {
+      if (n % 40 === 0) await new Promise(r => setTimeout(r, 0));
+      if (veil.hidden) {
+        turns[mode](n);
+        continue;
+      }
+      const title = document.getElementById('vh')!.textContent!;
+      if (/done|Score/.test(title)) return title;
+      const buttons = [...document.querySelectorAll<HTMLButtonElement>('#vr button')];
+      (buttons.find(b => /Make room|Take three/.test(b.textContent!)) ?? buttons[0]).click(); // full board: use the help it offers
+      run(5);
+    }
+    return 'gave up';
+  })();
+}
+
+for (const [mode, level, title] of [
+  ['stacks', 1, 'Level 1 done!'],
+  ['stacks', 4, 'Level 4 done!'],
+  ['snack', 1, 'Level 1 done!'],
+  ['snack', 5, 'Level 5 done!'],
+  ['snack', 10, 'Level 10 done!'],
+  ['trio', 1, 'Level 1 done!'],
+  ['trio', 8, 'Level 8 done!'],
+  ['drop', 1, /^Score \d+$/]
+] as const)
+  test(`${mode}: level ${level} can be played to the end`, async ({ page, start }) => {
+    await start({ ...MET, done: { 0: 3 } });
+    expect(await page.evaluate(playFlat, [mode, level - 1] as [string, number])).toMatch(title);
+    await expect(page.locator('.st')).toHaveAttribute('aria-label', /of 3 stars/);
+  });
