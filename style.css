@@ -4,7 +4,9 @@
 :root{--ink:#6a4331;--edge:#c9a27e;--a:#e3f5e2;--b:#a9dcbd;--paper:#fdf3df;color-scheme:light}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{height:100%}
+html,body{height:100%}html{background:var(--b)}
+/* iPhone home screen apps start one status bar short of the screen. A page that is a little taller makes iOS give it the full height. */
+@media(display-mode:standalone){html{min-height:min(100lvh,calc(100% + env(safe-area-inset-top)))}}
 body{margin:0;overflow:hidden;position:fixed;inset:0;background:radial-gradient(ellipse 90% 60% at 50% 46%,var(--a),var(--b));color:var(--ink);font:500 17px/1.35 Fredoka,"Baloo 2","Arial Rounded MT Bold",system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none;touch-action:manipulation}
 #view,#sky,#board{position:fixed;inset:0;width:100%;height:100%}#view,#board{touch-action:none;outline:0}#board{display:none}body[data-s=mini] #board{display:block}#sky{pointer-events:none}
 body[data-s=map] #view,body[data-s=mini] #view,body[data-s=modes] #view{visibility:hidden}

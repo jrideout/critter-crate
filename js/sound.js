@@ -1,7 +1,12 @@
 // Every sound is made on the spot, so there are no audio files.
 const Sound = {
   on: true, ac: null, run: 0, last: 0,
-  wake() { if (!this.on) return; try { this.ac = this.ac || new (window.AudioContext || window.webkitAudioContext)(); if (this.ac.state !== 'running') this.ac.resume(); } catch (e) {} },
+  // Call from a tap: phones only allow sound that a tap started, and may lock it again after a while in the background.
+  // Silent Mode on an iPhone mutes the game, on purpose. If the clock stands still although a tap woke it, the next tap starts afresh.
+  wake() {
+    if (!this.on && !(typeof Music !== 'undefined' && Music.on)) return;
+    try { if (this.ac && (this.dead || this.ac.state === 'closed')) { const old = this.ac; this.ac = null; if (old.state !== 'closed') old.close().catch(() => {}); } this.dead = false; if (!this.ac) this.ac = new (window.AudioContext || window.webkitAudioContext)(); const a = this.ac, t = a.currentTime; if (a.state !== 'running') a.resume().catch(() => {}); clearTimeout(this.look); this.look = setTimeout(() => { this.dead = a === this.ac && !document.hidden && a.currentTime === t; }, 700); } catch (e) {}
+  },
   note(f0, f1, len, type = 'sine', vol = .2, wait = 0) {
     if (!this.on || !this.ac) return; const a = this.ac, t = a.currentTime + wait, o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + len);
     g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + len); o.connect(g).connect(a.destination); o.start(t); o.stop(t + len + .03);
@@ -22,3 +27,4 @@ const Sound = {
   win() { [523, 659, 784, 1047, 1319].forEach((f, i) => { this.note(f, f, .32, 'triangle', .18, i * .11); this.note(f / 2, f / 2, .3, 'sine', .12, i * .11); }); this.note(1568, 1568, .7, 'triangle', .14, .6); },
   lose() { [392, 330, 262].forEach((f, i) => this.note(f, f * .97, .3, 'triangle', .16, i * .2)); }
 };
+for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => Sound.wake(), { capture: true, passive: true });
