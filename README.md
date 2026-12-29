@@ -35,11 +35,15 @@ Tap or drag with a finger, or use a mouse on a laptop. All five games are open f
 | --- | --- |
 | **Crate Rescue** | Tap a cube and it flies the way its arrow points. Drag to spin the crate, clear a path and free the animal before you run out of moves. |
 | **Critter Stacks** | Drag a stack onto the board. Touching stacks with the same animal on top hop together. |
-| **Snack Snapper** | Swipe across the rope to cut it and drop the snack to the hungry animal. Collect stars on the way. |
+| **Snack Snapper** | Swipe across the ropes to drop the snack to the hungry animal, collecting stars on the way. Tap bellows to puff it along and gears to wind a rope in or out. Mushrooms bounce it by themselves. |
 | **Tray Trio** | Tap the bright tiles to pack them in the suitcase. Three alike clear, so don't let it fill up. |
 | **Critter Drop** | Slide to aim and let go to drop. Two alike snuggle into a bigger friend. |
 
 Win each game once a day for bonus fluff and a Lost Luggage chest.
+
+**Puzzle of the Day** is one crate a day, the same for everyone. Share your moves, stars and streak without giving it away.
+
+The animals you rescue move into your meadow. Earn stars to unlock hats for them, and send a postcard of the meadow to a friend.
 
 ## Run it yourself
 

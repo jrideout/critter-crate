@@ -11,11 +11,11 @@ const LOOK = {
   arrow: '#fffaf0', ink: '#5b3129'
 };
 const Cubes = {
-  T: 256, COLS: 8, geos: new Map(),
+  T: 384, COLS: 8, geos: new Map(),
   // Every picture that goes on a cube is drawn once into one big sheet: arrow side, face, and back, for each look.
   init(aniso) {
     this.looks = ['plain', 'ouch', 'sleepy', 'awake', 'shy', 'dizzy', ...LOOK.ribbons.map((_, i) => 'friend' + i)]; const T = this.T, n = this.looks.length * 3, c = document.createElement('canvas'); c.width = T * this.COLS; this.rows = Math.ceil(n / this.COLS); c.height = T * this.rows;
-    const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round'; this.looks.forEach((k, i) => [0, 1, 2].forEach(s => { const q = i * 3 + s; g.save(); g.translate(q % this.COLS * T, Math.floor(q / this.COLS) * T); g.beginPath(); g.rect(0, 0, T, T); g.clip(); this.paint(g, k, s); g.restore(); }));
+    const g = c.getContext('2d'); g.lineCap = g.lineJoin = 'round'; this.looks.forEach((k, i) => [0, 1, 2].forEach(s => { const q = i * 3 + s; g.save(); g.translate(q % this.COLS * T, Math.floor(q / this.COLS) * T); g.scale(T / 256, T / 256); g.beginPath(); g.rect(0, 0, 256, 256); g.clip(); this.paint(g, k, s); g.restore(); }));
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; this.sheet = c;
     this.mat = new THREE.MeshStandardMaterial({ map: t, roughness: .72, metalness: 0 });
   },
@@ -31,9 +31,8 @@ const Cubes = {
     if (side === 0) {                                                 // the arrow points up the picture, which is the way the cube flies
       const arrow = () => { g.beginPath(); g.moveTo(128, 44); g.lineTo(204, 126); g.lineTo(160, 126); g.lineTo(160, 206); g.lineTo(96, 206); g.lineTo(96, 126); g.lineTo(52, 126); g.closePath(); };
       g.lineWidth = 23; g.strokeStyle = shade(.32, '#5a1f1a'); arrow(); g.stroke(); g.strokeStyle = g.fillStyle = LOOK.arrow; g.lineWidth = 13; arrow(); g.stroke(); g.fill();
-      if (k === 'sleepy') { g.fillStyle = '#7a5fc4'; g.font = '700 62px Fredoka, sans-serif'; g.textAlign = 'center'; g.fillText('z', 116, 186); g.font = '700 40px Fredoka, sans-serif'; g.fillText('z', 144, 150); }
+      if (k === 'sleepy') { g.fillStyle = '#7a5fc4'; g.beginPath(); g.arc(128, 142, 25, .6, 4.9); g.arc(138, 133, 20, 4.45, 1.05, true); g.closePath(); g.fill(); }   // marks that read the same whichever way the cube is turned: a moon, a swirl, a heart
       if (k === 'dizzy') line(13, '#2a86c8', () => { for (let a = 0; a < 12; a += .2) g.lineTo(128 + Math.cos(a) * a * 2.7, 138 + Math.sin(a) * a * 2.7); });
-      if (k === 'shy') { dot(108, 150, 8, 11, '#3f9c78'); dot(148, 150, 8, 11, '#3f9c78'); dot(128, 172, 7, 5, '#3f9c78'); }
       if (rib) { g.fillStyle = rib; g.beginPath(); g.moveTo(128, 186); g.bezierCurveTo(70, 146, 96, 108, 128, 134); g.bezierCurveTo(160, 108, 186, 146, 128, 186); g.fill(); }
       return;
     }
