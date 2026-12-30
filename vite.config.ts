@@ -55,5 +55,5 @@ export default defineConfig({
       output: { entryFileNames: 'game.js', chunkFileNames: '[name].js', assetFileNames: 'style[extname]' }
     }
   },
-  test: { root: import.meta.dirname, include: ['tests/unit/**/*.test.ts'] }
+  test: { root: import.meta.dirname, include: ['tests/{unit,balance}/**/*.test.ts'] }
 });
