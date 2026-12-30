@@ -1,21 +1,24 @@
 // Keep a copy for playing offline, and look for a newer version each time the game is opened or brought back to the front.
+let fresh = false;
+
+const onTitle = () => document.body.dataset.s === 'title' && document.getElementById('veil')!.hidden;
+
+// Only from the title screen, never during a game.
+export function trySwap() {
+  if (fresh && onTitle()) {
+    fresh = false;
+    location.reload();
+  }
+}
+
 export function keepOffline() {
   if (!('serviceWorker' in navigator) || !import.meta.env.PROD) return;
   const sw = navigator.serviceWorker,
-    had = !!sw.controller,
-    onTitle = () => document.body.dataset.s === 'title' && document.getElementById('veil')!.hidden;
-  let fresh = false;
-  // Only from the title screen, never during a game.
-  const swap = () => {
-    if (fresh && onTitle()) {
-      fresh = false;
-      location.reload();
-    }
-  };
+    had = !!sw.controller;
   sw.addEventListener('controllerchange', () => {
     if (had) {
       fresh = true;
-      swap();
+      trySwap();
     }
   });
   sw.register('sw.js')
@@ -23,7 +26,7 @@ export function keepOffline() {
       const ask = () => {
         if (!document.hidden) {
           reg.update().catch(() => {});
-          swap();
+          trySwap();
         }
       };
       ask();

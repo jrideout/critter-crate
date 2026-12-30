@@ -57,6 +57,17 @@ export interface SaveData {
   app?: boolean;
 }
 export type Button = [label: string, tap?: (() => unknown) | null, look?: string | true];
+export interface AppHost {
+  calm: boolean;
+  keep: () => void;
+  buzz: (pattern: number | number[]) => void;
+  play: (m: ModeId, level: number) => void;
+  head: (i: number) => HTMLCanvasElement;
+  round: (i: number, need?: number) => HTMLCanvasElement;
+  body: (i: number, dressed?: boolean) => HTMLCanvasElement;
+  ask: (title: string, text: string, btns: Button[]) => void;
+  card: (m: ModeId, level: number, stars: number, line: string, out: string[]) => void;
+}
 type Rescue = [label: string, tap: () => void, why: string];
 export interface Hud {
   level: number | null;
@@ -114,37 +125,57 @@ export const KEEPS = [
   ['Night light', '“Shaped like a small moon, for someone who doesn’t like the dark.”'],
   ['Old photograph', '“Everyone waving from the pier. In the corner, a little cloud, waving back.”']
 ];
-export const App = {
+const noCanvas = (): HTMLCanvasElement => {
+  throw new Error('App host not initialized');
+};
+const defaultHost: AppHost = {
   calm: false,
-  S: null! as SaveData,
-  // Filled in by main.ts, which owns the save, the pictures and the cards.
-  keep: null! as () => void,
-  buzz: null! as (pattern: number | number[]) => void,
-  play: null! as (m: ModeId, level: number) => void,
-  head: null! as (i: number) => HTMLCanvasElement,
-  round: null! as (i: number, need?: number) => HTMLCanvasElement,
-  body: null! as (i: number, dressed?: boolean) => HTMLCanvasElement,
-  ask: null! as (title: string, text: string, btns: Button[]) => void,
-  card: null! as (m: ModeId, level: number, stars: number, line: string, out: string[]) => void,
+  keep() {},
+  buzz() {},
+  play() {},
+  head: noCanvas,
+  round: noCanvas,
+  body: noCanvas,
+  ask() {},
+  card() {}
+};
+let host: AppHost = defaultHost;
+
+export const App = {
+  get calm() {
+    return host.calm;
+  },
+  S: {} as SaveData,
+  keep() {
+    host.keep();
+  },
+  buzz(pattern: number | number[]) {
+    host.buzz(pattern);
+  },
+  play(m: ModeId, level: number) {
+    host.play(m, level);
+  },
+  head(i: number) {
+    return host.head(i);
+  },
+  round(i: number, need?: number) {
+    return host.round(i, need);
+  },
+  body(i: number, dressed?: boolean) {
+    return host.body(i, dressed);
+  },
+  ask(title: string, text: string, btns: Button[]) {
+    host.ask(title, text, btns);
+  },
+  card(m: ModeId, level: number, stars: number, line: string, out: string[]) {
+    host.card(m, level, stars, line, out);
+  },
   pending: null as string[] | null,
   met2: 0,
-  init(S: SaveData) {
+  init(S: SaveData, nextHost?: AppHost) {
+    if (nextHost) host = nextHost;
     this.S = S;
     this.clean(S);
-    S.modes = S.modes || ({} as SaveData['modes']);
-    for (const m of ['stacks', 'snack', 'trio'] as const) {
-      const q = (S.modes[m] = S.modes[m] || ({} as Progress));
-      q.done = q.done || {};
-      q.tries = q.tries || {};
-    }
-    S.modes.drop = S.modes.drop || { best: 0 };
-    S.fam = S.fam || {};
-    for (const k of ['hearts', 'fluff', 'things'] as const) S[k] = S[k] || 0;
-    S.keeps = S.keeps || [];
-    S.fed = S.fed || {};
-    S.day = S.day || { d: '', won: [] };
-    S.taught = S.taught || [];
-    S.hat = S.hat || {};
     this.hats = Hats.open(S);
   },
   // Whatever was stored, only sensible numbers are used from here on.
@@ -157,17 +188,38 @@ export const App = {
       }
       return out;
     };
+    const KINDS = new Set<Kind>(['plain', 'sleepy', 'shy', 'friend', 'dizzy']);
+    const MODE_IDS = new Set<ModeId>(['crate', 'stacks', 'snack', 'trio', 'drop']);
     S.done = tidy(S.done, 0, 3);
     for (const k of ['fam', 'fed'] as const) S[k] = tidy(S[k], 0, 9999);
     S.hat = tidy(S.hat, 0, 99);
     for (const k of ['hearts', 'fluff', 'things'] as const) S[k] = Math.max(0, Math.floor(Number(S[k])) || 0);
-    const M = (S.modes = S.modes && typeof S.modes === 'object' ? S.modes : ({} as SaveData['modes']));
+    S.met = Array.isArray(S.met) ? [...new Set(S.met.filter((k): k is Kind => typeof k === 'string' && KINDS.has(k as Kind)))] : [];
+    S.keeps = Array.isArray(S.keeps)
+      ? [...new Set(S.keeps.map(n => Math.floor(Number(n))).filter(n => Number.isFinite(n) && n >= 0 && n < KEEPS.length))]
+      : [];
+    S.taught = Array.isArray(S.taught) ? [...new Set(S.taught.filter((t): t is string => typeof t === 'string'))] : [];
+    const rawDay = S.day && typeof S.day === 'object' ? S.day : null;
+    S.day = {
+      d: rawDay && typeof rawDay.d === 'string' ? rawDay.d : '',
+      won:
+        rawDay && Array.isArray(rawDay.won)
+          ? [...new Set(rawDay.won.filter((m): m is ModeId => typeof m === 'string' && MODE_IDS.has(m as ModeId)))]
+          : [],
+      ...(rawDay && rawDay.chest ? { chest: true } : {})
+    };
+    const M = (S.modes = S.modes && typeof S.modes === 'object' && !Array.isArray(S.modes) ? S.modes : ({} as SaveData['modes']));
     for (const m of ['stacks', 'snack', 'trio'] as const)
-      if (M[m]) {
+      if (M[m] && typeof M[m] === 'object' && !Array.isArray(M[m])) {
         M[m].done = tidy(M[m].done, 1, 3);
         M[m].tries = tidy(M[m].tries, 0, 9999);
+      } else {
+        M[m] = { done: {}, tries: {} };
       }
-    if (M.drop) M.drop = { best: Math.max(0, Math.floor(Number(M.drop.best)) || 0) };
+    M.drop =
+      M.drop && typeof M.drop === 'object' && !Array.isArray(M.drop)
+        ? { best: Math.max(0, Math.floor(Number(M.drop.best)) || 0) }
+        : { best: 0 };
     const whole = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0)),
       days: Record<number, DayLog> = {};
     for (const [d, q] of Object.entries(S.days && typeof S.days === 'object' ? S.days : {}))
@@ -181,7 +233,7 @@ export const App = {
           q: (String(q.q).replace(/[^012]/g, '') + '00000000').slice(0, 8)
         };
     S.days = days;
-    S.dtry = S.dtry && Number.isFinite(S.dtry.i) ? { i: S.dtry.i, n: whole(S.dtry.n, 1, 999) } : null;
+    S.dtry = S.dtry && typeof S.dtry === 'object' && Number.isFinite(S.dtry.i) ? { i: S.dtry.i, n: whole(S.dtry.n, 1, 999) } : null;
   },
   today() {
     const d = new Date(),

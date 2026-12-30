@@ -1,7 +1,7 @@
 // Soft background music, played note by note as you go, so there are no audio files. Each place in the game has its own tune:
 // a slow chord under a music-box melody that repeats with small changes. bars: which chord of the scale each bar uses.
 import { rng } from './rules';
-import { Sound } from './sound';
+import { Audio } from './audio';
 
 interface Tune {
   root: number;
@@ -60,7 +60,7 @@ export const Music = {
   },
   fresh() {
     // a new outlet for each tune; the old one fades away
-    const ac = Sound.ac;
+    const ac = Audio.ac;
     if (this.out && this.out.context !== ac) this.out = null;
     if (this.out) {
       const o = this.out;
@@ -93,7 +93,7 @@ export const Music = {
     this.at = ac.currentTime + 0.25;
   },
   tone(f: number, t: number, len: number, type: OscillatorType, vol: number, soft: number) {
-    const ac = Sound.ac!,
+    const ac = Audio.ac!,
       o = ac.createOscillator(),
       g = ac.createGain();
     o.type = type;
@@ -107,7 +107,7 @@ export const Music = {
   },
   // Called often; lays down the notes for the next moment.
   tick() {
-    const ac = Sound.ac;
+    const ac = Audio.ac;
     if (!this.on || !this.tune || !ac || ac.state !== 'running') return;
     if (!this.out || this.out.context !== ac) this.fresh();
     const t = this.tune,
@@ -141,10 +141,8 @@ export const Music = {
     this.fresh();
   }
 };
-setInterval(() => {
-  if (!document.hidden) Music.tick();
-}, 120);
-document.addEventListener('visibilitychange', () => {
-  const ac = Sound.ac;
-  if (ac && ac.state !== 'closed') (document.hidden ? ac.suspend() : ac.resume()).catch(() => {});
-});
+Audio.watch(() => Music.on);
+if (typeof document !== 'undefined')
+  setInterval(() => {
+    if (!document.hidden) Music.tick();
+  }, 120);

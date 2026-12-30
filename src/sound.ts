@@ -1,37 +1,16 @@
 // Every sound is made on the spot, so there are no audio files.
-import { Music } from './music';
+import { Audio } from './audio';
 
 export const Sound = {
   on: true,
-  ac: null as AudioContext | null,
   run: 0,
   last: 0,
-  dead: false as boolean | undefined,
-  look: undefined as ReturnType<typeof setTimeout> | undefined,
-  // Call from a tap: phones only allow sound that a tap started, and may lock it again after a while in the background.
-  // Silent Mode on an iPhone mutes the game, on purpose. If the clock stands still although a tap woke it, the next tap starts afresh.
   wake() {
-    if (!this.on && !(typeof Music !== 'undefined' && Music.on)) return;
-    try {
-      if (this.ac && (this.dead || this.ac.state === 'closed')) {
-        const old = this.ac;
-        this.ac = null;
-        if (old.state !== 'closed') old.close().catch(() => {});
-      }
-      this.dead = false;
-      if (!this.ac) this.ac = new (window.AudioContext || (window as any).webkitAudioContext)();
-      const a = this.ac,
-        t = a.currentTime;
-      if (a.state !== 'running') a.resume().catch(() => {});
-      clearTimeout(this.look);
-      this.look = setTimeout(() => {
-        this.dead = a === this.ac && !document.hidden && a.currentTime === t;
-      }, 700);
-    } catch (e) {}
+    Audio.wake();
   },
   note(f0: number, f1: number, len: number, type: OscillatorType = 'sine', vol = 0.2, wait = 0) {
-    if (!this.on || !this.ac) return;
-    const a = this.ac,
+    if (!this.on || !Audio.ac) return;
+    const a = Audio.ac,
       t = a.currentTime + wait,
       o = a.createOscillator(),
       g = a.createGain();
@@ -129,4 +108,4 @@ export const Sound = {
     [392, 330, 262].forEach((f, i) => this.note(f, f * 0.97, 0.3, 'triangle', 0.16, i * 0.2));
   }
 };
-for (const e of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(e, () => Sound.wake(), { capture: true, passive: true });
+Audio.watch(() => Sound.on);

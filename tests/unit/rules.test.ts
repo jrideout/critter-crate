@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { build, rng } from '../../src/rules';
 import { levelDef } from '../../src/levels';
 import { Daily } from '../../src/daily';
 import { SECOND, dailyBuild } from '../../src/daily2';
 import { SnackSim } from '../../src/snacksim';
 import { SNACK_LEVELS } from '../../src/snacklevels';
+import { StackGame, stackDef } from '../../src/stackssim';
+import { TrioGame, trioDef } from '../../src/triosim';
+import { BALLS, BOX, DropSim, STEPS } from '../../src/dropsim';
 import { replay } from './replay';
 
 const fixture = (name: string) => readFileSync(new URL('../fixtures/' + name, import.meta.url), 'utf8');
@@ -15,13 +18,8 @@ const fixture = (name: string) => readFileSync(new URL('../fixtures/' + name, im
 describe('the games play exactly as recorded', () => {
   let now: ReturnType<typeof replay>;
   const was: ReturnType<typeof replay> = JSON.parse(fixture('rules.json'));
-  beforeAll(async () => {
-    // These files also hold the drawing and touch code, which listens to the page as it loads.
-    vi.stubGlobal('addEventListener', () => {});
-    vi.stubGlobal('document', { addEventListener() {}, hidden: true });
-    vi.stubGlobal('Path2D', class {});
-    const [stacks, trio, drop] = await Promise.all([import('../../src/stacks'), import('../../src/trio'), import('../../src/drop')]);
-    now = replay({ rng, build, levelDef, SnackSim, SNACK_LEVELS, ...stacks, ...trio, ...drop });
+  beforeAll(() => {
+    now = replay({ rng, build, levelDef, SnackSim, SNACK_LEVELS, StackGame, stackDef, TrioGame, trioDef, BALLS, BOX, DropSim, STEPS });
     if (process.env.RECORD) {
       Object.assign(was, now);
       writeFileSync(new URL('../fixtures/rules.json', import.meta.url), JSON.stringify(now, null, 1) + '\n');

@@ -1,9 +1,9 @@
 // Pretend players, used to measure how hard each game is. They only use the rules, never the drawing.
 import type { Puzzle, State } from '../../src/rules';
 import { rng } from '../../src/rules';
-import type { StackGame } from '../../src/stacks';
-import type { TrioGame } from '../../src/trio';
-import { BALLS, BOX, type DropSim } from '../../src/drop';
+import type { StackGame } from '../../src/stackssim';
+import type { TrioGame } from '../../src/triosim';
+import { BALLS, BOX, type DropSim } from '../../src/dropsim';
 import { SNACK, SnackSim, type SnackDef, type Step } from '../../src/snacksim';
 
 type R = () => number;

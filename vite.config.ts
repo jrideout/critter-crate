@@ -16,7 +16,7 @@ function offlineCopy(): Plugin {
     closeBundle() {
       const files = readdirSync(OUT, { recursive: true, withFileTypes: true })
         .filter(f => f.isFile())
-        .map(f => relative(OUT, join(f.parentPath, f.name)))
+        .map(f => relative(OUT, join(f.parentPath, f.name)).replace(/\\/g, '/'))
         .filter(f => f !== 'sw.js' && f !== '.nojekyll' && !f.startsWith('licenses'))
         .sort();
       const hash = createHash('sha256');
@@ -52,7 +52,11 @@ export default defineConfig({
     chunkSizeWarningLimit: 900,
     rolldownOptions: {
       // Plain names instead of hashed ones: a cached older page can then still find its files after an update.
-      output: { entryFileNames: 'game.js', chunkFileNames: '[name].js', assetFileNames: 'style[extname]' }
+      output: {
+        entryFileNames: 'game.js',
+        chunkFileNames: '[name].js',
+        assetFileNames: info => (info.names.includes('index.css') ? 'style.css' : '[name][extname]')
+      }
     }
   },
   test: { root: import.meta.dirname, include: ['tests/{unit,balance}/**/*.test.ts'] }

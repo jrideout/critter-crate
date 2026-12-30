@@ -1,21 +1,14 @@
 // Keeps the games hard enough to be worth playing, and fair: pretend players try every level.
 // careless players do the obvious thing, careful ones look a step ahead. Neither uses undo, hints or any other help.
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { build, rng } from '../../src/rules';
 import { levelDef } from '../../src/levels';
 import { SNACK_LEVELS } from '../../src/snacklevels';
-import type * as StacksFile from '../../src/stacks';
-import type * as TrioFile from '../../src/trio';
-import type * as DropFile from '../../src/drop';
-import type * as Players from './players';
+import * as S from '../../src/stackssim';
+import * as T from '../../src/triosim';
+import * as D from '../../src/dropsim';
+import * as P from './players';
 
-let P: typeof Players, S: typeof StacksFile, T: typeof TrioFile, D: typeof DropFile;
-beforeAll(async () => {
-  vi.stubGlobal('addEventListener', () => {});
-  vi.stubGlobal('document', { addEventListener() {}, hidden: true });
-  vi.stubGlobal('Path2D', class {});
-  [P, S, T, D] = await Promise.all([import('./players'), import('../../src/stacks'), import('../../src/trio'), import('../../src/drop')]);
-}, 60_000);
 const share = (n: number, f: (k: number) => boolean) => Array.from({ length: n }, (_, k) => f(k)).filter(Boolean).length / n,
   range = (a: number, b: number) => Array.from({ length: b - a }, (_, i) => a + i);
 
