@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Critter Crate</title>
+<meta name="description" content="A cute puzzle game with five modes, baby animals and a cloud who sneezed.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Critter Crate">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#f8bdb2">
+</head>
+<body data-s="title">
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="view" aria-label="The crate. Drag to spin it, tap a cube to send it off."></canvas>
+<canvas id="board" aria-label="Game board"></canvas>
+
+<section class="scr" data-s="title">
+  <h1><span>Critter</span><span>Crate</span></h1>
+  <div class="stackd"><button id="play" class="sun big"><svg viewBox="0 0 24 24" class="solid"><path d="M7 4.5v15l13-7.5z"/></svg><span id="playt">Play</span></button><div class="row"><button id="tomeadow">My critters</button><button id="tostory">The story</button></div></div>
+</section>
+
+<section class="scr" data-s="play">
+  <header><button id="pause" class="ico" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></svg></button><b class="pill" id="lv"></b><b class="pill" id="mv"></b><button class="ico gear" aria-label="Settings"></button></header>
+  <div id="bar" class="bar" role="img"><i id="fill"></i><svg viewBox="0 0 24 24" style="left:60%"></svg><svg viewBox="0 0 24 24" style="left:80%"></svg><svg viewBox="0 0 24 24" style="left:98%"></svg></div>
+  <p id="say" role="status" aria-live="polite"></p>
+  <footer><button id="undo"><svg viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10H9"/></svg>Undo</button><button id="hint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8 14a6 6 0 118 0c-.7.6-1 1-1 1.5H9c0-.5-.3-.9-1-1.5z"/></svg><span id="hintn">Hint</span></button></footer>
+</section>
+
+<section class="scr" data-s="modes">
+  <header><button class="ico tohome" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="pill">Choose a game</h2><button class="ico gear" aria-label="Settings"></button></header>
+  <div id="picker"><div id="stamps"></div><p id="stampt"></p><button id="today"></button><div id="cards"></div><button id="modemeadow">Visit the meadow</button></div>
+</section>
+
+<section class="scr" data-s="mini">
+  <header><button id="mpause" class="ico" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12"/></svg></button><b class="pill" id="mlv"></b><b class="pill" id="minf"></b><button class="ico gear" aria-label="Settings"></button></header>
+  <div id="mbar" class="bar"><i id="mfill"></i><svg viewBox="0 0 24 24"></svg><svg viewBox="0 0 24 24"></svg><svg viewBox="0 0 24 24"></svg></div>
+  <div id="goals"></div>
+  <p id="msay" role="status" aria-live="polite"></p>
+  <footer id="mfoot"></footer>
+</section>
+
+<section class="scr" data-s="map">
+  <header><button class="ico tohome" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="pill" id="mapn">Rescue map</h2><button class="ico gear" aria-label="Settings"></button></header>
+  <div id="map"></div>
+</section>
+
+<section class="scr" data-s="meadow">
+  <header><button class="ico tohome" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="pill">My critters</h2><b class="pill" id="count"></b></header>
+  <div id="tools"><button id="snap" class="ico" aria-label="Make a postcard"><svg viewBox="0 0 24 24"><path d="M4 8h4l1.5-2.5h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.2"/></svg></button><button id="clock" class="ico" aria-label="Day or night"></button></div>
+  <p id="bio" role="status" aria-live="polite"></p>
+  <div class="row" id="care"><button id="feed" class="coral" hidden></button><button id="dress" hidden>Hats</button></div>
+</section>
+
+<section class="scr" data-s="won">
+  <h2 id="free" aria-label="Free!"><i>F</i><i>R</i><i>E</i><i>E</i><i>!</i></h2>
+  <div class="card"><div id="stars" role="img"></div><h3 id="an"></h3><p id="al"></p><p id="sl"></p><div id="got"></div><div class="row"><button id="wmap">Map</button><button id="next" class="leaf">Next level</button></div></div>
+</section>
+
+<div id="veil" hidden><div class="card" role="dialog" aria-modal="true" aria-labelledby="vh"><h3 id="vh"></h3><div id="vb"></div><div class="row" id="vr"></div></div></div>
+
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
