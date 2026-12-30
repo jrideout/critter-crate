@@ -26,12 +26,13 @@ interface Cell {
   s: Skin[]; // the pile, bottom first
 }
 interface StackDef {
-  shape: 'r2' | 'gap' | 'wide' | 'ring' | 'big';
+  shape: 'r2' | 'gap' | 'wide' | 'ring' | 'big' | 'star' | 'bow';
   kinds: number;
   need: number[];
   big: number;
   sleepy?: number;
   pre?: number;
+  mix?: number;
 }
 type Hop = { hop: [from: Cell, to: Cell, n: number]; k: Skin; v: number; free?: undefined };
 type Free = { free: Cell; k: Skin; n: number };
@@ -47,28 +48,29 @@ const SKIN: Record<Skin, [animal: number, color: string]> = {
     sleepy: [-1, '#a996e6']
   },
   SKINS: Skin[] = ['fox', 'penguin', 'otter', 'redpanda', 'chick', 'frog', 'bunny'];
-// kinds: how many animals, need: how many of each to reunite, big: tiles in a full pile, sleepy: chance of a sleepy stack
+// kinds: how many animals, need: how many of each to reunite, big: tiles in a full pile, sleepy: chance of a sleepy stack, pre: stacks already there,
+// mix: how jumbled the tray is, from 0 (deals what the board needs) to 1 (deals anything, in more layers). Few spaces, many animals and a high mix make it hard.
 const STACK_LEVELS: StackDef[] = [
-  { shape: 'r2', kinds: 2, need: [1, 1], big: 8 },
   { shape: 'r2', kinds: 3, need: [1, 1, 1], big: 8 },
-  { shape: 'r2', kinds: 3, need: [2, 1, 1], big: 8 },
-  { shape: 'r2', kinds: 4, need: [2, 1, 1, 1], big: 8, sleepy: 0.1 },
-  { shape: 'gap', kinds: 4, need: [2, 2, 1, 1], big: 8, sleepy: 0.08 },
-  { shape: 'r2', kinds: 4, need: [2, 2, 2, 2], big: 8, sleepy: 0.08 },
-  { shape: 'wide', kinds: 5, need: [2, 2, 2, 1, 1], big: 8, sleepy: 0.08, pre: 3 },
-  { shape: 'r2', kinds: 3, need: [3, 3, 2], big: 10, sleepy: 0.08 },
-  { shape: 'ring', kinds: 4, need: [2, 2, 2, 2], big: 10, sleepy: 0.08, pre: 2 },
-  { shape: 'wide', kinds: 5, need: [3, 3, 2, 2, 2], big: 10, sleepy: 0.08, pre: 4 },
-  { shape: 'r2', kinds: 4, need: [3, 3, 3, 2], big: 10, sleepy: 0.07 },
-  { shape: 'big', kinds: 6, need: [2, 2, 2, 2, 2, 2], big: 8, sleepy: 0.06, pre: 4 },
-  { shape: 'gap', kinds: 4, need: [3, 3, 3, 3], big: 10, sleepy: 0.08, pre: 3 },
-  { shape: 'wide', kinds: 5, need: [3, 3, 3, 3, 2], big: 10, sleepy: 0.06, pre: 4 },
-  { shape: 'r2', kinds: 5, need: [2, 2, 2, 2, 2], big: 8, sleepy: 0.08, pre: 3 },
-  { shape: 'big', kinds: 6, need: [3, 3, 2, 2, 2, 2], big: 10, sleepy: 0.06, pre: 5 },
-  { shape: 'ring', kinds: 4, need: [4, 3, 3, 3], big: 10, sleepy: 0.08, pre: 3 },
-  { shape: 'wide', kinds: 6, need: [3, 3, 2, 2, 2, 2], big: 10, sleepy: 0.07, pre: 5 },
-  { shape: 'big', kinds: 6, need: [3, 3, 3, 3, 3, 3], big: 10, sleepy: 0.06, pre: 6 },
-  { shape: 'big', kinds: 6, need: [4, 4, 4, 3, 3, 3], big: 10, sleepy: 0.06, pre: 6 }
+  { shape: 'r2', kinds: 4, need: [1, 1, 1, 1], big: 8, mix: 0.4 },
+  { shape: 'star', kinds: 4, need: [2, 1, 1, 1], big: 8, mix: 0.5 },
+  { shape: 'r2', kinds: 5, need: [2, 2, 1, 1, 1], big: 8, mix: 0.8, sleepy: 0.1 },
+  { shape: 'bow', kinds: 4, need: [2, 2, 1, 1], big: 9, mix: 0.7, sleepy: 0.06 },
+  { shape: 'gap', kinds: 5, need: [2, 2, 2, 1, 1], big: 9, mix: 0.7, sleepy: 0.05 },
+  { shape: 'star', kinds: 4, need: [2, 2, 2, 2], big: 10, mix: 0.8, sleepy: 0.05, pre: 2 },
+  { shape: 'r2', kinds: 5, need: [3, 2, 2, 2, 2], big: 10, mix: 0.9, sleepy: 0.05, pre: 3 },
+  { shape: 'ring', kinds: 5, need: [2, 2, 2, 2, 2], big: 10, mix: 0.7, sleepy: 0.04, pre: 3 },
+  { shape: 'wide', kinds: 6, need: [2, 2, 2, 2, 2, 2], big: 10, mix: 0.9, sleepy: 0.04, pre: 5 },
+  { shape: 'bow', kinds: 5, need: [2, 2, 1, 1, 1], big: 9, mix: 0.6, sleepy: 0.05, pre: 1 },
+  { shape: 'r2', kinds: 6, need: [2, 2, 2, 2, 1, 1], big: 10, mix: 0.7, sleepy: 0.04, pre: 3 },
+  { shape: 'gap', kinds: 5, need: [2, 2, 2, 2, 2], big: 10, mix: 0.9, sleepy: 0.04, pre: 3 },
+  { shape: 'star', kinds: 5, need: [2, 1, 1, 1, 1], big: 9, mix: 0.6, sleepy: 0.05, pre: 2 },
+  { shape: 'big', kinds: 6, need: [3, 3, 2, 2, 2, 2], big: 10, mix: 1, sleepy: 0.03, pre: 6 },
+  { shape: 'ring', kinds: 5, need: [3, 2, 2, 2, 2], big: 10, mix: 0.9, sleepy: 0.04, pre: 3 },
+  { shape: 'r2', kinds: 6, need: [2, 2, 2, 2, 2, 2], big: 10, mix: 0.9, sleepy: 0.04, pre: 4 },
+  { shape: 'wide', kinds: 7, need: [2, 2, 2, 2, 2, 1, 1], big: 10, mix: 0.9, sleepy: 0.04, pre: 5 },
+  { shape: 'gap', kinds: 5, need: [3, 3, 3, 2, 2], big: 10, mix: 1, sleepy: 0.04, pre: 4 },
+  { shape: 'big', kinds: 7, need: [2, 2, 2, 2, 2, 2, 2], big: 10, mix: 1, sleepy: 0.04, pre: 6 }
 ];
 export const stackDef = (i: number) =>
   STACK_LEVELS[i] ||
@@ -85,6 +87,8 @@ function hexCells(shape: StackDef['shape']) {
       const row = r + q / 2;
       if (shape === 'wide' ? Math.abs(q) <= 2 && Math.abs(row) <= 2.5 : shape === 'big' ? (d <= 3 && Math.abs(q) <= 2) || d <= 2 : d <= 2) {
         if (shape === 'ring' && d === 0) continue;
+        if (shape === 'star' && d === 2 && (q === 0 || r === 0 || q + r === 0)) continue;
+        if (shape === 'bow' && d === 2 && Math.abs(q) < 2) continue;
         if (shape === 'gap' && d === 2 && ((q === 2 && r === -1) || (q === -2 && r === 1))) continue;
         out.push([q, r]);
       }
@@ -132,15 +136,16 @@ export class StackGame {
       d = this.def,
       tops = [...this.cells.values()].filter(c => c.s.length && c.s[c.s.length - 1] !== 'sleepy').map(c => c.s[c.s.length - 1]),
       tight = this.free().length / this.cells.size,
-      open = this.kinds.filter((k, i) => this.got[i] < this.need[i]);
+      open = this.kinds.filter((k, i) => this.got[i] < this.need[i]),
+      mix = d.mix || 0;
     if (this.count > 3 && R() < (d.sleepy || 0)) return Array<Skin>(3 + Math.floor(R() * 2)).fill('sleepy');
     const pick = () =>
-      tops.length && R() < (tight < 0.3 ? 0.6 : 0.22)
+      tops.length && R() < (tight < 0.3 ? 0.6 : 0.22) * (1 - mix)
         ? tops[Math.floor(R() * tops.length)]
         : R() < 0.6 && open.length
           ? open[Math.floor(R() * open.length)]
           : this.kinds[Math.floor(R() * this.kinds.length)];
-    const parts = tight < 0.2 ? 1 : R() < 0.3 ? 1 : R() < 0.7 ? 2 : 3,
+    const parts = tight < 0.2 * (1 - mix) || R() < 0.3 * (1 - mix) ? 1 : R() < 0.7 - mix * 0.5 ? 2 : 3,
       out: Skin[] = [];
     for (let i = 0; i < parts; i++) {
       const k = pick();
@@ -320,7 +325,7 @@ const Stacks = {
       trayH = wide ? 0 : Math.min(150, (bottom - top) * 0.24),
       bw = wide ? W - 104 : W,
       bh = bottom - top - trayH;
-    this.s = Math.min((bw - 20) / w, (bh - 26) / (h + 0.9), 74);
+    this.s = Math.min((bw - 20) / w, (bh - 26) / (h + 0.9), 58);
     this.cx = L + (wide ? bw / 2 : W / 2) - (this.s * (Math.max(...xs) + Math.min(...xs))) / 2;
     this.cy = top + bh / 2 + this.s * 0.42;
     this.tray = [0, 1, 2].map(i =>

@@ -6,7 +6,7 @@ import { App, type Button } from './app';
 
 type Luggage = 'scarf' | 'teddy' | 'cup' | 'umbrella' | 'book' | 'boot' | 'hat' | 'key' | 'camera' | 'clock' | 'ball' | 'mitten';
 const LUGGAGE: Luggage[] = ['scarf', 'teddy', 'cup', 'umbrella', 'book', 'boot', 'hat', 'key', 'camera', 'clock', 'ball', 'mitten'];
-type TrioDef = [sets: number, kinds: number, wide: number, tall: number, deep: number, tight: number];
+type TrioDef = [sets: number, kinds: number, wide: number, tall: number, deep: number, tight: number, seed?: number];
 interface Spot {
   x: number;
   y: number;
@@ -25,34 +25,34 @@ interface Pick {
   t: Tile;
   on: boolean;
 }
-// sets: how many threes, kinds: different things, wide/tall: tiles across and down, deep: layers, tight: how full the tray may get on the known way through
+// sets: how many threes, kinds: different things, wide/tall: tiles across and down, deep: layers, tight: how full the tray may get on the known way through, seed: picked by measuring (see tests/balance)
 export const trioDef = (i: number): TrioDef =>
   i < 20
     ? (
         [
-          [4, 3, 4, 3, 1, 4],
-          [6, 4, 5, 4, 2, 4],
-          [8, 5, 5, 4, 2, 4],
-          [9, 5, 5, 5, 3, 5],
-          [10, 6, 5, 5, 3, 5],
-          [9, 7, 5, 5, 3, 5],
-          [12, 7, 6, 5, 3, 5],
-          [13, 7, 6, 5, 3, 5],
-          [14, 8, 6, 5, 4, 6],
-          [12, 8, 6, 5, 4, 5],
-          [15, 8, 6, 6, 4, 6],
-          [16, 9, 6, 6, 4, 6],
-          [17, 9, 6, 6, 4, 6],
-          [15, 9, 6, 6, 5, 6],
-          [18, 10, 6, 6, 5, 6],
-          [20, 10, 7, 6, 5, 6],
-          [18, 10, 6, 6, 5, 6],
-          [21, 11, 7, 6, 5, 6],
-          [22, 12, 7, 7, 5, 6],
-          [24, 12, 7, 7, 6, 6]
+          [4, 3, 4, 3, 1, 4, 100],
+          [7, 5, 5, 4, 2, 5, 200],
+          [8, 6, 5, 4, 3, 5, 302],
+          [9, 7, 5, 5, 3, 6, 405],
+          [10, 8, 5, 5, 3, 6, 516],
+          [10, 8, 5, 5, 4, 6, 630],
+          [11, 8, 6, 5, 4, 6, 756],
+          [12, 9, 6, 5, 4, 6, 822],
+          [13, 9, 6, 5, 4, 6, 913],
+          [12, 10, 6, 5, 4, 6, 1023],
+          [14, 10, 6, 5, 5, 6, 1158],
+          [15, 10, 6, 6, 5, 6, 1208],
+          [14, 11, 6, 5, 5, 6, 1318],
+          [16, 11, 6, 6, 5, 6, 1441],
+          [17, 11, 6, 6, 5, 6, 1509],
+          [18, 12, 6, 6, 5, 6, 1611],
+          [18, 12, 7, 6, 6, 6, 1722],
+          [20, 12, 7, 6, 6, 6, 1857],
+          [22, 12, 7, 6, 6, 6, 1942],
+          [24, 12, 7, 7, 6, 6, 2002]
         ] as TrioDef[]
       )[i]
-    : ((R: () => number): TrioDef => [16 + Math.floor(R() * 9), 9 + Math.floor(R() * 4), 7, 6, 4 + Math.floor(R() * 3), 6])(rng(i * 331));
+    : ((R: () => number): TrioDef => [18 + Math.floor(R() * 7), 11 + Math.floor(R() * 2), 7, 6, 5 + Math.floor(R() * 2), 6])(rng(i * 331));
 export class TrioGame {
   tiles: Tile[];
   tray: Tile[];
@@ -60,8 +60,8 @@ export class TrioGame {
   log: Pick[];
   plan: number[]; // an order that wins
   constructor(def: TrioDef, seed: number) {
-    const [sets, kinds, wide, tall, deep, tight] = def,
-      R = rng(seed),
+    const [sets, kinds, wide, tall, deep, tight, own] = def,
+      R = rng(own ?? seed),
       n = sets * 3;
     this.tiles = [];
     this.tray = [];

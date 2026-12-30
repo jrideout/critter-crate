@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { DIRS, key, rng, build, type Block, type Cell, type Hit, type Kind, type Puzzle, type State } from './rules';
-import { ISLANDS, LEVELS, levelDef } from './levels';
+import { EDITION, ISLANDS, LEVELS, levelDef, spareFor } from './levels';
 import { Daily } from './daily';
+import { SECOND, dailyBuild, dailySpare } from './daily2';
 import { LOOK, Cubes, type Face } from './cubes';
 import { Animals, type Figure, type Pose } from './animals';
 import { Sound } from './sound';
@@ -44,7 +45,8 @@ interface Game {
   mesh: Map<number, THREE.Mesh>;
   past: State[]; // for undo
   slips: [number, number][];
-  spare: number; // moves left to waste
+  free: number; // moves to waste at the start
+  spare: number; // and how many of them are left
   hints: number;
   over: boolean;
   more: number | false; // went on after running out of moves
@@ -62,8 +64,7 @@ interface Anim {
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T,
   V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)),
-  SPARE = 5;
+const clampN = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const STAR = '<path d="M12 1.8l3.1 6.6 7.2.9-5.3 5 1.4 7.1L12 17.9l-6.4 3.5 1.4-7.1-5.3-5 7.2-.9z"/>',
   FULL = [0.6, 0.8, 0.995],
   COST = 0.07; // the star bar: where the stars sit, and how far a wasted move sets it back
@@ -272,18 +273,35 @@ const DAY = () => {
     const d = new Date();
     return 100000 + Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
   },
-  isDay = (i: number) => i >= 100000; // the Puzzle of the Day: the same crate for everyone, a new one each day
+  isDay = (i: number) => i >= 100000, // the Puzzle of the Day: the same crate for everyone, a new one each day
+  freeFor = (i: number) => (isDay(i) ? dailySpare(i) : spareFor(i)),
+  // A crate put aside, if it is still the one this version makes.
+  putBy = (i: number, q?: SavedCrate | null) =>
+    q && q.i === i && q.left.length && (q.v === EDITION || (isDay(i) && i < SECOND)) ? q : undefined;
 function openLevel(i: number, saved?: SavedCrate) {
   const day = isDay(i),
     was = Save.dcur;
   if (day && !saved && !dayLog(i)) {
     const t = Save.dtry;
     Save.dtry =
-      t && t.i === i ? { i, n: t.n + (was && was.i === i && (was.m || was.awake.length || was.spare < SPARE) ? 1 : 0) } : { i, n: 1 };
+      t && t.i === i ? { i, n: t.n + (was && was.i === i && (was.m || was.awake.length || was.spare < freeFor(i)) ? 1 : 0) } : { i, n: 1 };
   } // starting over counts as another try
   clearPile();
-  const p = i > Daily.FIRST ? Daily.build(i) : build(levelDef(i));
-  G = { slips: [], i, p, s: p.start(), mesh: new Map(), past: [], spare: SPARE, hints: 3, over: false, more: false, all: 0 };
+  const p = i > Daily.FIRST ? dailyBuild(i) : build(levelDef(i));
+  G = {
+    slips: [],
+    i,
+    p,
+    s: p.start(),
+    mesh: new Map(),
+    past: [],
+    free: freeFor(i),
+    spare: freeFor(i),
+    hints: 3,
+    over: false,
+    more: false,
+    all: 0
+  };
   G.all = p.need(G.s);
   if (saved) {
     G.s = { left: new Set(saved.left), awake: new Set(saved.awake), m: saved.m };
@@ -322,6 +340,7 @@ function openLevel(i: number, saved?: SavedCrate) {
 function store() {
   if (!G || G.over) return;
   Save[isDay(G.i) ? 'dcur' : 'cur'] = {
+    v: EDITION,
     i: G.i,
     left: [...G.s.left],
     awake: [...G.s.awake],
@@ -344,12 +363,12 @@ function say(t: string, ms?: number) {
     }, ms);
 }
 const stars = () => {
-  const v = 1 - Math.max(0, SPARE - G.spare) * COST - (G.more ? 0.35 : 0);
+  const v = 1 - Math.max(0, G.free - G.spare) * COST - (G.more ? 0.35 : 0);
   return FULL.filter(f => v >= f).length || 1;
 };
 function hud() {
   const need = G.p.need(G.s),
-    v = clampN(1 - need / G.all - Math.max(0, SPARE - G.spare) * COST - (G.more ? 0.35 : 0), 0, 1);
+    v = clampN(1 - need / G.all - Math.max(0, G.free - G.spare) * COST - (G.more ? 0.35 : 0), 0, 1);
   $('mv').innerHTML =
     '<svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.500l8 4.500 8-4.500M12 12v9"/></svg>'.replace(/500/g, '5') +
     '<span></span>';
@@ -724,7 +743,9 @@ function viewFor(id: number) {
   const b = G.p.blocks[id],
     c = home(b),
     d = orbit.dist;
-  let best: { yaw: number; pitch: number; cost: number } | null = null;
+  type View = { yaw: number; pitch: number; cost: number };
+  let best: View | null = null, // the cube is in plain sight
+    peek: View | null = null; // only a sliver of it shows
   pile.updateMatrixWorld(true);
   for (let p = -1.4; p <= 1.41; p += 0.2)
     for (let y = 0; y < 6.28; y += 0.2618) {
@@ -735,9 +756,15 @@ function viewFor(id: number) {
       if (dy < -Math.PI) dy += 6.2832;
       const cost = Math.abs(dy) + Math.abs(p - orbit.pitch) * 1.2;
       if (best && cost >= best.cost) continue;
-      if (firstHit(from, c.clone().add(V(0.011, 0.013, 0.007))) === id) best = { yaw: orbit.yaw + dy, pitch: p, cost };
+      const shows = (x: number, y: number, z: number) => firstHit(from, c.clone().add(V(x, y, z))) === id;
+      if (!shows(0.011, 0.013, 0.007)) continue;
+      const view = { yaw: orbit.yaw + dy, pitch: p, cost },
+        a = Math.cos(y) * 0.16,
+        e = Math.sin(y) * 0.16;
+      if (shows(a, 0.013, -e) && shows(-a, 0.013, e) && shows(0.011, 0.16, 0.007) && shows(0.011, -0.16, 0.007)) best = view;
+      else if (!peek || cost < peek.cost) peek = view;
     }
-  return best;
+  return best || peek;
 }
 function hint() {
   if (!G || G.over || !G.hints) return;
@@ -789,7 +816,7 @@ function finishDay(i: number, n: number) {
   const strip = Array(8).fill(0);
   for (const [at, k] of G.slips) if (at >= 0 && at < 8) strip[at] = Math.max(strip[at], k ? 1 : 2);
   const before = dayLog(i - 1),
-    over = SPARE - G.spare + (G.more || 0);
+    over = G.free - G.spare + (G.more || 0);
   Save.days = Save.days && typeof Save.days === 'object' ? Save.days : {};
   Save.days[i] = {
     m: G.all + Math.max(0, over),
@@ -1389,7 +1416,7 @@ function map() {
   $('mapn').textContent = at ? at + ' rescued' : 'Rescue map';
 }
 function start(i: number) {
-  Save.cur && Save.cur.i === i && Save.cur.left.length ? openLevel(i, Save.cur) : openLevel(i);
+  openLevel(i, putBy(i, Save.cur));
 }
 let folk: Folk[] = [],
   near: Folk | null = null,
@@ -1756,7 +1783,7 @@ function play(m: ModeId, level: number) {
   Flat.open(m, level);
 }
 function enter(m: ModeId) {
-  if (m === 'crate') return Save.cur && Save.cur.left.length ? openLevel(Save.cur.i, Save.cur) : upTo() ? map() : openLevel(0);
+  if (m === 'crate') return Save.cur && Save.cur.left.length ? start(Save.cur.i) : upTo() ? map() : openLevel(0);
   play(m, m === 'drop' ? 0 : App.next(m));
 }
 function mpause() {
@@ -2627,7 +2654,7 @@ on('clock', () => {
 on('today', () => {
   const d = DAY();
   if (dayLog(d)) return dayCard(d, true);
-  Save.dcur && Save.dcur.i === d && Save.dcur.left.length ? openLevel(d, Save.dcur) : openLevel(d);
+  openLevel(d, putBy(d, Save.dcur));
 });
 on('mpause', mpause);
 on('wmap', () => (isDay(G.i) && dayLog(G.i) ? dayCard(G.i) : leave(map)));
@@ -2893,6 +2920,7 @@ font
   tapCube,
   viewFor,
   openLevel,
+  enter,
   meadow,
   map,
   title,

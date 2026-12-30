@@ -37,10 +37,10 @@ test('saved progress from earlier versions is kept', async ({ page, start }) => 
   await expect(page.locator('#cards button').last()).toContainText('Best 900');
   await page.locator('#cards button').first().tap();
   await expect(page.locator('#lv')).toHaveText('Level 6');
-  await expect(page.locator('#hintn')).toHaveText('Hint 2');
-  expect(await page.evaluate(() => [...__crate.G.s.left])).toEqual(SAVE.cur.left);
+  // The levels were remade since, so the crate itself starts over (see EDITION in levels.ts).
+  expect(await page.evaluate(() => __crate.G.s.left.size)).toBe(await page.evaluate(() => __crate.G.p.blocks.length));
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('critter-crate')!));
-  for (const k of ['done', 'cur', 'fluff', 'hearts', 'things', 'keeps', 'fam', 'fed', 'hat', 'sound', 'music', 'taught'] as const)
+  for (const k of ['done', 'fluff', 'hearts', 'things', 'keeps', 'fam', 'fed', 'hat', 'sound', 'music', 'taught'] as const)
     expect(saved[k], k).toEqual(SAVE[k]);
 });
 

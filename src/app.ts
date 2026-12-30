@@ -8,6 +8,7 @@ export type ModeId = 'crate' | 'drop' | Levelled;
 export type Tally = Record<number, number>;
 // A crate put aside in the middle of play.
 export interface SavedCrate {
+  v?: number; // which edition of the levels it belongs to; saves from before the second have none
   i: number;
   left: number[];
   awake: number[];
@@ -365,7 +366,7 @@ export const App = {
       g.append(s);
     }
     g.hidden = !o.goals.length && !o.text;
-    g.classList.toggle('five', o.goals.length > 4);
+    g.classList.toggle('five', o.goals.length > 3);
     g.classList.toggle('ticks', !!o.ticks);
     $('mfoot').replaceChildren(
       ...o.buttons.map(([t, f, off]) => {
