@@ -11,46 +11,66 @@ export const ISLANDS: { name: string; sky: [top: string, bottom: string]; air: A
   { name: 'Bubble Lagoon', sky: ['#cfeefa', '#79bfe0'], air: 'bubbles' },
   { name: 'Starry Point', sky: ['#7a76b8', '#3b3a72'], air: 'stars' }
 ];
-const L = (shape: Shape, size: Vec3, bias: number, kinds: Kinds, seed: number): LevelDef => ({ shape, size, core: 1, bias, kinds, seed });
+// knot: how much each cube waits for the ones just before it. This is what makes a crate hard: at 0 half the cubes can leave at any time, at 10 about one in six.
+// The seeds are picked: tests/balance measures every level with pretend players.
+const L = (shape: Shape, size: Vec3, bias: number, kinds: Kinds, seed: number, knot = 0): LevelDef => ({
+  shape,
+  size,
+  core: 1,
+  bias,
+  knot,
+  kinds,
+  seed
+});
 export const LEVELS = [
   L('bun', [3, 3, 3], 0.3, {}, 11),
-  L('box', [3, 3, 3], 0.8, {}, 12),
-  L('pillar', [3, 5, 3], 1, {}, 13),
-  L('box', [3, 3, 3], 1, { sleepy: 5 }, 14),
-  L('bun', [3, 5, 3], 1, { sleepy: 7 }, 21),
-  L('gem', [5, 5, 5], 1, { sleepy: 6 }, 22),
-  L('box', [3, 3, 3], 1, { friend: 3 }, 23),
-  L('ears', [5, 5, 3], 1.2, { friend: 4, sleepy: 6 }, 24),
-  L('box', [3, 3, 3], 1, { shy: 5 }, 31),
-  L('gem', [5, 5, 5], 1.2, { shy: 7, sleepy: 4 }, 32),
-  L('box', [5, 3, 3], 1.4, { shy: 6, friend: 4 }, 33),
-  L('heart', [5, 5, 3], 1.4, { friend: 5, shy: 6, sleepy: 5 }, 34),
-  L('bun', [3, 3, 3], 1, { dizzy: 3 }, 41),
-  L('ball', [5, 5, 5], 1.4, { dizzy: 4, sleepy: 6 }, 42),
-  L('pillar', [3, 7, 3], 1.6, { dizzy: 4, friend: 4 }, 43),
-  L('plus', [5, 5, 5], 1.5, { dizzy: 4, shy: 7, sleepy: 6 }, 44),
-  L('bun', [5, 5, 3], 1.7, { friend: 7, dizzy: 4 }, 51),
-  L('whale', [7, 5, 3], 1.7, { shy: 10, sleepy: 8, dizzy: 4 }, 52),
-  L('arch', [5, 5, 5], 1.6, { sleepy: 10, friend: 6, shy: 7, dizzy: 4 }, 53),
-  L('steps', [5, 5, 5], 1.8, { friend: 7, shy: 9, dizzy: 5, sleepy: 8 }, 54),
-  L('crown', [5, 5, 5], 1.9, { shy: 12, friend: 6, dizzy: 5 }, 61),
-  L('box', [5, 5, 3], 1.8, { sleepy: 12, friend: 8, dizzy: 6, shy: 8 }, 62),
-  L('arch', [5, 7, 3], 2, { friend: 9, shy: 12, dizzy: 6, sleepy: 10 }, 63),
-  L('bun', [5, 5, 5], 2, { friend: 11, shy: 14, dizzy: 8, sleepy: 14 }, 64)
+  L('box', [3, 3, 3], 1, {}, 206, 1.5),
+  L('pillar', [3, 5, 3], 1.5, {}, 334, 3),
+  L('box', [3, 3, 3], 2, { sleepy: 6 }, 413, 4),
+  L('bun', [3, 5, 3], 2, { sleepy: 9 }, 523, 5),
+  L('gem', [5, 5, 5], 2, { sleepy: 8, friend: 3 }, 619, 4),
+  L('box', [5, 3, 3], 2, { friend: 6 }, 726, 5),
+  L('ears', [5, 5, 3], 2, { friend: 6, sleepy: 8 }, 849, 5),
+  L('box', [3, 5, 3], 2, { shy: 9 }, 909, 6),
+  L('gem', [5, 5, 5], 2.5, { shy: 11, sleepy: 6 }, 1058, 6),
+  L('box', [5, 3, 3], 2.5, { shy: 9, friend: 6 }, 1112, 7),
+  L('heart', [5, 5, 3], 2.5, { friend: 7, shy: 9, sleepy: 7 }, 1230, 7),
+  L('bun', [3, 5, 3], 2, { dizzy: 6 }, 1311, 5),
+  L('ball', [5, 5, 5], 2.5, { dizzy: 9, sleepy: 9 }, 1420, 6),
+  L('pillar', [3, 7, 3], 2.5, { dizzy: 9, friend: 6 }, 1501, 7),
+  L('plus', [5, 5, 5], 2.5, { dizzy: 9, shy: 10, sleepy: 8 }, 1652, 7),
+  L('bun', [5, 5, 3], 3, { friend: 9, dizzy: 10, shy: 6 }, 1753, 8),
+  L('whale', [7, 5, 3], 3, { shy: 14, sleepy: 10, dizzy: 10 }, 1834, 8),
+  L('arch', [5, 5, 5], 3, { sleepy: 12, friend: 10, shy: 12, dizzy: 11 }, 1957, 8),
+  L('steps', [5, 5, 5], 3, { friend: 11, shy: 13, dizzy: 12, sleepy: 10 }, 2048, 9),
+  L('crown', [5, 5, 5], 3, { shy: 16, friend: 10, dizzy: 13, sleepy: 8 }, 2128, 9),
+  L('box', [5, 5, 3], 3, { sleepy: 12, friend: 10, dizzy: 12, shy: 10 }, 2249, 10),
+  L('arch', [5, 7, 3], 3, { friend: 12, shy: 15, dizzy: 14, sleepy: 12 }, 2350, 10),
+  L('bun', [5, 5, 5], 3, { friend: 14, shy: 18, dizzy: 16, sleepy: 16 }, 2453, 10)
 ];
-function endless(i: number) {
+// For the first levels after the last: which of twenty tries makes the trickiest crate.
+const BEST = [
+  11, 7, 3, 16, 15, 8, 4, 14, 18, 3, 18, 12, 10, 1, 18, 1, 15, 11, 12, 18, 19, 10, 8, 10, 12, 13, 9, 6, 16, 6, 18, 7, 11, 2, 7, 5, 15, 9, 7,
+  7
+];
+function endless(i: number, go = BEST[i - LEVELS.length] || 0) {
   // i: 24 and up. The same number always gives the same stack.
   const R = rng(i * 7919 + 5),
-    pool = LEVELS.slice(4),
+    pool = LEVELS.slice(13),
     b = pool[Math.floor(R() * pool.length)],
     n = (b.size[0] * b.size[1] * b.size[2]) / 10,
     some = () => Math.round(n * (0.3 + R() * 0.7));
   return L(
     b.shape,
     b.size,
-    1.2 + R(),
-    { sleepy: some(), shy: some(), friend: Math.round(some() * 0.7), dizzy: 2 + Math.floor(R() * 5) },
-    i * 104729 + 7
+    2 + R(),
+    { sleepy: some(), shy: some(), friend: Math.round(some() * 0.7), dizzy: 10 + Math.floor(R() * 7) },
+    i * 104729 + 7 + go * 1009,
+    6 + R() * 5
   );
 }
+// Moves to waste: fewer once the first cubes are familiar.
+export const spareFor = (i: number) => (i < 2 ? 5 : i < 5 ? 4 : 3);
+// Raise this whenever the levels change. A crate put aside before that no longer matches its level, so it starts over.
+export const EDITION = 2;
 export const levelDef = (i: number) => (i < LEVELS.length ? LEVELS[i] : endless(i));

@@ -35,6 +35,13 @@ export const BALLS: [name: string, animal: number, r: number, color: string][] =
     ['bear', 9, 80, '#a26a42']
   ],
   BOX = { W: 300, H: 372, LINE: 20 };
+// What comes down, and until which drop. Bigger critters join in as the night goes on, and they are harder to pair up.
+const BAGS: [until: number, bag: number[]][] = [
+  [8, [0, 0, 0, 1, 1, 2]],
+  [30, [0, 0, 0, 1, 1, 1, 2, 2, 3]],
+  [60, [0, 0, 1, 1, 2, 2, 3, 3, 4]],
+  [Infinity, [0, 1, 1, 2, 2, 3, 3, 4, 4]]
+];
 export class DropSim {
   // steady, gentle physics: round things that settle and do not jitter
   R: () => number;
@@ -47,6 +54,7 @@ export class DropSim {
   end: boolean;
   events: [Ball, Ball][];
   n: number;
+  dropped: number;
   bag: number[];
   now: number;
   next: number;
@@ -62,13 +70,14 @@ export class DropSim {
     this.end = false;
     this.events = [];
     this.n = 0;
+    this.dropped = 0;
     this.bag = [];
     this.now = this.pick();
     this.next = this.pick();
   }
   pick() {
     if (!this.bag.length) {
-      this.bag = this.n < 8 ? [0, 0, 0, 1, 1, 2] : [0, 0, 0, 1, 1, 1, 2, 2, 3];
+      this.bag = [...BAGS[BAGS.findIndex(([until]) => this.dropped < until)][1]];
       for (let i = this.bag.length - 1; i > 0; i--) {
         const j = Math.floor(this.R() * (i + 1));
         [this.bag[i], this.bag[j]] = [this.bag[j], this.bag[i]];
@@ -79,6 +88,7 @@ export class DropSim {
   drop(x: number) {
     const r = BALLS[this.now][2];
     x = Math.max(r, Math.min(BOX.W - r, x));
+    this.dropped++;
     this.b.push({ id: this.n++, k: this.now, x, y: -r - 14, px: x, py: -r - 16, a: 0, age: 0, pop: 0 });
     this.now = this.next;
     this.next = this.pick();
@@ -176,11 +186,11 @@ export class DropSim {
     return out;
   }
 }
+export const STEPS = [500, 1000, 1600]; // the score for each star
 const Drop = {
   id: 'drop' as const,
   name: 'Critter Drop',
   theme: 'clouds',
-  STEPS: [250, 600, 1200],
   level: 0,
   S: null! as DropSim,
   goals: [] as Goal[],
@@ -203,14 +213,14 @@ const Drop = {
     const R = Math.random;
     Object.assign(this, { x: 150, aim: false, wait: 0, acc: 0, over: false, saved: false, ghosts: [], stars: 0, best: App.best() });
     this.goals = [
-      ['Make a penguin', s => s.big >= 4, 5, 1],
-      [R() < 0.5 ? 'Make a fox' : 'Chain of 3', null!, 8, undefined],
-      ['Make a red panda', s => s.big >= 6, 12, 3]
+      ['Make a fox', s => s.big >= 5, 5, 0],
+      [R() < 0.5 ? 'Make a red panda' : 'Chain of 4', null!, 8, undefined],
+      ['Make a bear', s => s.big >= 7, 12, 9]
     ];
-    if (this.goals[1][0] === 'Make a fox') {
-      this.goals[1][1] = s => s.big >= 5;
-      this.goals[1][3] = 0;
-    } else this.goals[1][1] = s => s.chain >= 3;
+    if (this.goals[1][0] === 'Make a red panda') {
+      this.goals[1][1] = s => s.big >= 6;
+      this.goals[1][3] = 3;
+    } else this.goals[1][1] = s => s.chain >= 4;
     this.done = [false, false, false];
     App.teach('drop', 'Slide, let go, and match two alike.', !this.best);
     this.hud();
@@ -223,12 +233,12 @@ const Drop = {
       info: 'Next',
       pic: App.round(BALLS[S.next][1]),
       picSize: 1 + S.next * 0.06,
-      bar: Math.min(1, S.score / this.STEPS[2]),
-      marks: this.STEPS.map(s => s / this.STEPS[2]),
+      bar: Math.min(1, S.score / STEPS[2]),
+      marks: STEPS.map(s => s / STEPS[2]),
       lost: 0,
       goals: this.goals.map((q, i) => [
         q[3] === undefined ? this.chainPic() : App.round(q[3]),
-        q[3] === undefined ? '×3' : '',
+        q[3] === undefined ? '×4' : '',
         this.done[i],
         q[0]
       ]),
@@ -569,7 +579,7 @@ const Drop = {
         Sound.chime(2);
       }
     });
-    const st = this.STEPS.filter(v => S.score >= v).length;
+    const st = STEPS.filter(v => S.score >= v).length;
     if (st > this.stars) {
       this.stars = st;
       Sound.chime(st);
@@ -601,7 +611,7 @@ const Drop = {
                 this.over = false;
                 S.end = false;
                 S.hot = 0;
-                const small = [...S.b].sort((a, b) => a.k - b.k).slice(0, Math.ceil(S.b.length * 0.45));
+                const small = [...S.b].sort((a, b) => a.k - b.k).slice(0, Math.ceil(S.b.length * 0.3));
                 for (const q of small) Flat.burst(this.ox + q.x * this.k, this.oy + q.y * this.k, 'puff', 4);
                 S.b = S.b.filter(q => !small.includes(q));
                 Sound.yawn();

@@ -42,6 +42,38 @@ for (const level of [1, 9, 15, 25])
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('critter-crate')!).done)).toHaveProperty(String(level - 1));
   });
 
+// Levels were remade once, so a crate put aside before that no longer fits. It starts over, and everything earned stays.
+test('Crate Rescue: a crate put aside in an older version starts over', async ({ page, start }) => {
+  const old = { i: 8, left: [3, 25, 40, 60], awake: [], m: 20, spare: 1, hints: 0, more: false, slips: [] };
+  await start({ ...MET, done: { 0: 3, 1: 3, 2: 2, 3: 3, 4: 3, 5: 1, 6: 3, 7: 2 }, cur: old, fluff: 55 });
+  await page.evaluate(() => __crate.enter('crate'));
+  const got = await page.evaluate(() => ({
+    i: __crate.G.i,
+    all: __crate.G.s.left.size === __crate.G.p.blocks.length,
+    spare: __crate.G.spare
+  }));
+  expect(got).toEqual({ i: 8, all: true, spare: 3 });
+  expect(await solveCrate(page)).toBe('won');
+  const save = await page.evaluate(() => JSON.parse(localStorage.getItem('critter-crate')!));
+  expect(save.done).toMatchObject({ 5: 1, 7: 2, 8: 3 });
+  expect(save.fluff).toBeGreaterThanOrEqual(55);
+});
+test('Crate Rescue: a crate put aside in this version carries on', async ({ page, start }) => {
+  await start({ ...MET, done: { 0: 3 } });
+  await page.evaluate(() => __crate.openLevel(4));
+  await page.waitForFunction(() => __crate.anims === 0, null, { timeout: 60_000 });
+  const left = await page.evaluate(() => {
+    const id = __crate.G.p.moves(__crate.G.s)[0];
+    __crate.tapCube(id);
+    __crate.tapCube(id);
+    return __crate.G.s.left.size;
+  });
+  await page.reload();
+  await page.waitForFunction(() => globalThis.__crate?.mode === 'title');
+  await page.evaluate(() => __crate.enter('crate'));
+  expect(await page.evaluate(() => __crate.G.s.left.size)).toBe(left);
+});
+
 test('Puzzle of the Day: win it, see the result, and keep the streak', async ({ page, start }) => {
   await page.clock.setFixedTime(new Date('2027-01-06T10:00:00'));
   await start({ ...MET, done: { 0: 3 }, days: { 120823: { m: 40, o: 0, n: 3, t: 1, k: 4, q: '00000000' } } });
@@ -118,8 +150,12 @@ function playFlat([mode, level]: [string, number]) {
       if (step && s.t >= step[0] - 1e-6) {
         const [, what, i] = step;
         if (what === 'cut') {
+          // Ropes can cross, so swipe where this one is farthest from the others.
           const p = M.ropePts(s.ropes[i], s.x, s.y),
-            [a, b] = [p[5], p[6]],
+            rest = s.ropes.filter((r: any, j: number) => r.on && j !== i).flatMap((r: any) => M.ropePts(r, s.x, s.y)),
+            room = (q: number[]) => Math.min(99, ...rest.map((r: number[]) => Math.hypot(r[0] - q[0], r[1] - q[1]))),
+            at = [5, 4, 6, 3, 7, 2, 8].sort((u, v) => room(p[v]) - room(p[u]))[0],
+            [a, b] = [p[at], p[at + 1]],
             mx = X((a[0] + b[0]) / 2),
             my = Y((a[1] + b[1]) / 2),
             dx = a[1] - b[1],
@@ -165,11 +201,14 @@ function playFlat([mode, level]: [string, number]) {
 for (const [mode, level, title] of [
   ['stacks', 1, 'Level 1 done!'],
   ['stacks', 4, 'Level 4 done!'],
+  ['stacks', 10, 'Level 10 done!'],
   ['snack', 1, 'Level 1 done!'],
   ['snack', 5, 'Level 5 done!'],
   ['snack', 10, 'Level 10 done!'],
+  ['snack', 25, 'Level 25 done!'],
   ['trio', 1, 'Level 1 done!'],
   ['trio', 8, 'Level 8 done!'],
+  ['trio', 15, 'Level 15 done!'],
   ['drop', 1, /^Score \d+$/]
 ] as const)
   test(`${mode}: level ${level} can be played to the end`, async ({ page, start }) => {

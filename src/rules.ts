@@ -38,6 +38,7 @@ export interface LevelDef {
   size: Vec3;
   core: number;
   bias: number;
+  knot?: number; // how much each cube waits for the ones just before it. Higher means fewer cubes can leave at a time
   kinds: Kinds;
   seed: number;
 }
@@ -220,6 +221,8 @@ export function build(def: LevelDef) {
   // Take the full stack apart one cube at a time. Whatever way a cube can leave becomes its arrow, so this order always works.
   const full = new Set(cells.map(c => key(c.x, c.y, c.z))),
     now = new Set(full),
+    when = new Map<string, number>(), // the turn on which each cube leaves
+    knot = def.knot || 0,
     reach = Math.max(hw, hh, hd) + 1,
     order: Block[] = [];
   const ray = (c: Cell, dir: number, set: Set<string>) => {
@@ -238,13 +241,20 @@ export function build(def: LevelDef) {
       if (set.has(q)) met++;
     }
   };
+  // The last cube to clear this way out, as a share of the turns so far. Nearly 1: it only opened just now.
+  const wait = (c: Cell, dir: number) => {
+    const [i, j, k] = DIRS[dir];
+    let last = 0;
+    for (let n = 1; n <= reach * 2; n++) last = Math.max(last, when.get(key(c.x + i * n, c.y + j * n, c.z + k * n)) || 0);
+    return order.length ? last / order.length : 0;
+  };
   const rest = [...cells];
   while (rest.length) {
     const opts: [Cell, number, number][] = [];
     for (const c of rest)
       for (let q = 0; q < 6; q++)
         if (ray(c, q, now) === 0) {
-          const w = Math.pow(1 + ray(c, q, full), def.bias);
+          const w = Math.pow(1 + ray(c, q, full), def.bias) * (knot ? Math.exp(knot * wait(c, q)) : 1);
           opts.push([c, q, w]);
         }
     let t = R() * opts.reduce((s, o) => s + o[2], 0),
@@ -254,6 +264,7 @@ export function build(def: LevelDef) {
     now.delete(key(c.x, c.y, c.z));
     rest.splice(rest.indexOf(c), 1);
     order.push({ ...c, id: order.length, d: o[1], k: 'plain' });
+    when.set(key(c.x, c.y, c.z), order.length);
   }
   const p = new Puzzle(order, core, def.size),
     shuffle = <T>(a: T[]) => {
