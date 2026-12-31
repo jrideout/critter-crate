@@ -1,7 +1,7 @@
 // Crate Rescue 3D puzzle mode: game state, cube interactions, undo, hints, HUD, win/loss flow.
 import * as THREE from 'three';
 import { DIRS, build, key, type Block, type Cell, type Hit, type Kind, type Puzzle, type State } from './rules';
-import { EDITION, levelDef, spareFor } from './levels';
+import { EDITION, ISLANDS, levelDef, spareFor } from './levels';
 import { Daily } from './daily';
 import { dailyBuild, dailySpare } from './daily2';
 import { LOOK, Cubes } from './cubes';
@@ -26,7 +26,9 @@ import {
   paintSky,
   pile,
   puff,
+  puffMat,
   ray,
+  scene,
   setAnimal,
   shiver,
   stage,
@@ -64,7 +66,52 @@ export function wireCrate(show: (s: Screen) => void) {
 }
 
 export const getCrate = () => G;
+// Reusable pair-highlight glows so hovering or pressing a Best Friends cube highlights its mate with zero allocations.
+const mateGlows = [0, 1].map(() => {
+  const s = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: puffMat('glow'),
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.AdditiveBlending
+    })
+  );
+  s.scale.setScalar(1.45);
+  s.visible = false;
+  s.raycast = () => {};
+  scene.add(s);
+  return s;
+});
+
+export function highlightMate(id: number | null) {
+  if (id === null || !G || !G.s.left.has(id)) {
+    mateGlows[0].visible = mateGlows[1].visible = false;
+    return;
+  }
+  const b = G.p.blocks[id];
+  if (b.k !== 'friend' || b.mate === undefined || !G.s.left.has(b.mate)) {
+    mateGlows[0].visible = mateGlows[1].visible = false;
+    return;
+  }
+  const aMesh = meshOf(b.id),
+    bMesh = meshOf(b.mate);
+  if (!aMesh || !bMesh) {
+    mateGlows[0].visible = mateGlows[1].visible = false;
+    return;
+  }
+  const col = LOOK.ribbons[b.tie! % LOOK.ribbons.length];
+  const fwd = V(0, 0, 0.35).applyQuaternion(cam.quaternion);
+  [aMesh, bMesh].forEach((m, i) => {
+    mateGlows[i].material.color.set(col);
+    mateGlows[i].position.copy(m.position).add(fwd);
+    mateGlows[i].visible = true;
+  });
+}
+
 export function clearCrate() {
+  highlightMate(null);
   G = null;
 }
 
@@ -83,7 +130,7 @@ export function initCrateHud() {
 }
 
 function put(b: Block, pop?: boolean) {
-  const m = Cubes.mesh(b, G!.s.awake.has(b.id));
+  const m = Cubes.mesh(b, G!.s.awake.has(b.id), !G!.p.frozen(G!.s, b));
   m.position.copy(home(b));
   m.quaternion.copy(Cubes.facing(G!.p, b, G!.s.m));
   m.userData.id = b.id;
@@ -127,27 +174,47 @@ export function hud() {
   $<HTMLButtonElement>('undo').disabled = !G.past.length;
 }
 
-// Sleepy cubes wear a nightcap where there is room above them, but never on top of an arrow.
-function caps() {
+// Sleepy cubes wear a nightcap where there is room above them; Frost cubes wear an ice shell until a touching cube leaves.
+function caps(animateThaw = false) {
   if (!G) return;
+  let thawed = 0;
   for (const b of G.p.blocks) {
-    if (b.k !== 'sleepy' || b.d >> 1 !== 1) continue;
+    if (!G.s.left.has(b.id)) continue;
     const m = meshOf(b.id);
     if (!m) continue;
-    const a = G.p.at.get(key(b.x, b.y + 1, b.z)),
-      want = !G.s.awake.has(b.id) && !(a !== undefined && G.s.left.has(a)) && !G.p.core.has(key(b.x, b.y + 1, b.z));
-    if (want && !m.userData.cap) {
-      const c = (m.userData.cap = Animals.cap());
-      c.quaternion.copy(m.quaternion).invert();
-      c.position.set(0, 0.46, 0).applyQuaternion(c.quaternion);
-      for (const q of [c, ...c.children]) q.raycast = () => {};
-      m.add(c);
-      if (!calm) anim(300, (t: number) => c.scale.setScalar(Math.max(0.01, t * 0.92)), null, 'back');
-    } else if (!want && m.userData.cap) {
-      m.remove(m.userData.cap);
-      m.userData.cap = null;
+    if (b.k === 'sleepy' && b.d >> 1 === 1) {
+      const a = G.p.at.get(key(b.x, b.y + 1, b.z)),
+        want = !G.s.awake.has(b.id) && !(a !== undefined && G.s.left.has(a)) && !G.p.core.has(key(b.x, b.y + 1, b.z));
+      if (want && !m.userData.cap) {
+        const c = (m.userData.cap = Animals.cap());
+        c.quaternion.copy(m.quaternion).invert();
+        c.position.set(0, 0.46, 0).applyQuaternion(c.quaternion);
+        for (const q of [c, ...c.children]) q.raycast = () => {};
+        m.add(c);
+        if (!calm) anim(300, (t: number) => c.scale.setScalar(Math.max(0.01, t * 0.92)), null, 'back');
+      } else if (!want && m.userData.cap) {
+        m.remove(m.userData.cap);
+        m.userData.cap = null;
+      }
+    }
+    if (b.k === 'frost') {
+      const iced = G.p.frozen(G.s, b);
+      m.geometry = Cubes.geo(iced ? 'frost' : 'thawed');
+      if (iced && !m.userData.ice) {
+        const ic = (m.userData.ice = Animals.ice());
+        m.add(ic);
+      } else if (!iced && m.userData.ice) {
+        m.remove(m.userData.ice);
+        m.userData.ice = null;
+        if (animateThaw) {
+          thawed++;
+          wobble(m, 0.14);
+          for (let i = 0; i < 4; i++) puff(i % 2 ? 'spark' : 'puff', home(b), wild(0.9), 0.2, 0.4, 480);
+        }
+      }
     }
   }
+  if (thawed) Sound.thaw();
 }
 
 export function store() {
@@ -208,7 +275,7 @@ export function openLevel(i: number, saved?: SavedCrate) {
   stage.shadow = stage.span + 1;
   Object.assign(orbit, { yaw: 0.62, pitch: 0.45, zoom: 1, vy: 0, vp: 0, aim: null, lo: -1.45, hi: 1.45, y: 0, lift: 0 });
   showScreen('play');
-  paintSky(isDay(i) ? i % 6 : Math.floor(i / 4) % 6);
+  paintSky(isDay(i) ? i % 6 : Math.floor(i / 4) % ISLANDS.length);
   fit();
   $('lv').textContent = isDay(i) ? 'Puzzle ' + Daily.number(i) : 'Level ' + (i + 1);
   hud();
@@ -224,7 +291,9 @@ export function openLevel(i: number, saved?: SavedCrate) {
       'back'
     );
   say(i === 0 && !saved ? 'Tap a cube. It flies the way its arrow points.' : '');
-  const fresh = (['sleepy', 'friend', 'shy', 'dizzy'] as const).filter(k => p.blocks.some(b => b.k === k) && !Save.met.includes(k));
+  const fresh = (['sleepy', 'friend', 'shy', 'dizzy', 'frost'] as const).filter(
+    k => p.blocks.some(b => b.k === k) && !Save.met.includes(k)
+  );
   if (fresh.length) meet(fresh);
 }
 
@@ -363,6 +432,15 @@ export function tapCube(id: number) {
     r = p.tap(s, id, b.k === 'shy' && sees(b)),
     mesh = meshOf(id);
   stop('hint');
+  highlightMate(null);
+  if (r.r === 'frost') {
+    Sound.frost();
+    shiver(mesh);
+    buzz([8, 30, 8]);
+    for (let i = 0; i < 4; i++) puff(i % 2 ? 'spark' : 'puff', home(b), wild(0.8), 0.16, 0.34, 480);
+    say('Frozen solid! Free a touching cube first to crack the ice.', 3400);
+    return;
+  }
   if (r.r === 'wake') {
     G.past.push(before);
     Sound.yawn();
@@ -385,12 +463,16 @@ export function tapCube(id: number) {
     buzz(12);
     r.go.forEach((q, n) => fly(q, r.dirs[n]));
     if (r.go.length === 2) tieBow(r.go);
-    caps();
+    caps(true);
     for (const q of s.left) if (p.blocks[q].k === 'dizzy') spin(q, m);
     if (G.i === 0 && s.left.size === 15) say('Drag to spin the crate.', 3500);
     else if ($('say').textContent && s.left.size < 15) say('');
   } else {
     r.go.forEach((q, n) => knock(q, r.dirs[n], r.hits[n]));
+    if (b.k === 'friend') {
+      highlightMate(b.id);
+      later(650, () => highlightMate(null));
+    }
     G.spare -= r.r === 'bonk' ? 2 : 1;
     slip(0);
     buzz(r.r === 'bonk' ? [40, 50, 40] : 30);
@@ -436,13 +518,13 @@ export function undo() {
       m = meshOf(id);
     if (!m) put(b, true);
     else {
-      m.geometry = Cubes.geo(Cubes.look(b, s.awake.has(id)));
+      m.geometry = Cubes.geo(Cubes.look(b, s.awake.has(id), !G.p.frozen(s, b)));
       if (b.k === 'dizzy' && was.m !== s.m) m.quaternion.copy(Cubes.facing(G.p, b, s.m));
       m.position.copy(home(b));
       m.scale.setScalar(1);
     }
   }
-  caps();
+  caps(false);
   $('undo').classList.remove('nudge');
   say('');
   hud();

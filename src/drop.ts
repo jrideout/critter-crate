@@ -1,9 +1,11 @@
 // Critter Drop. Bedtime: drop sleepy critters into the crate. Two alike snuggle into one bigger friend. No clock, just don't overfill it.
 import { rng } from './rules';
+import { Daily } from './daily';
 import { Sound } from './sound';
 import { Modes, Flat, type G2 } from './play2d';
 import { App } from './app';
 import { BALLS, BOX, DropSim, STEPS, type Merge } from './dropsim';
+import { DAY, isDay } from './save';
 
 export { BALLS, BOX, DropSim, STEPS };
 type Goal = [text: string, met: (s: DropSim) => boolean, bonus: number, animal: number | undefined];
@@ -24,14 +26,34 @@ const Drop = {
   ghosts: [] as { x: number; y: number; r: number; t: number }[],
   stars: 0,
   best: 0,
+  daily: false,
+  dayId: 0,
+  dayKey: '',
+  dailyBest: 0,
   k: 1, // the size of the crate and where it sits
   ox: 0,
   oy: 0,
   rise: 0,
-  open() {
-    this.S = new DropSim((Math.random() * 1e9) | 0);
-    const R = Math.random;
-    Object.assign(this, { x: 150, aim: false, wait: 0, acc: 0, over: false, saved: false, ghosts: [], stars: 0, best: App.best() });
+  evoY: 0,
+  open(level = 0) {
+    this.daily = isDay(level);
+    this.dayId = this.daily ? level : 0;
+    this.dayKey = this.daily ? String(level) : '';
+    const seed = this.daily ? Math.imul(level, 2654435761) >>> 0 : (Math.random() * 1e9) | 0;
+    this.S = new DropSim(seed);
+    const R = this.daily ? rng(level * 97 + 13) : Math.random;
+    Object.assign(this, {
+      x: 150,
+      aim: false,
+      wait: 0,
+      acc: 0,
+      over: false,
+      saved: false,
+      ghosts: [],
+      stars: 0,
+      best: App.best(),
+      dailyBest: this.daily ? App.dailyDropBest(this.dayKey) : 0
+    });
     this.goals = [
       ['Make a fox', s => s.big >= 5, 5, 0],
       [R() < 0.5 ? 'Make a red panda' : 'Chain of 4', null!, 8, undefined],
@@ -42,14 +64,18 @@ const Drop = {
       this.goals[1][3] = 3;
     } else this.goals[1][1] = s => s.chain >= 4;
     this.done = [false, false, false];
-    App.teach('drop', 'Slide, let go, and match two alike.', !this.best);
+    App.teach(
+      this.daily ? 'drop-daily' : 'drop',
+      this.daily ? 'Daily Drop: everyone gets the exact same critters today!' : 'Slide, let go, and match two alike.',
+      this.daily || !this.best
+    );
     this.hud();
   },
   hud() {
     const S = this.S;
     App.hud({
       level: null,
-      title: 'Score ' + S.score,
+      title: (this.daily ? 'Daily · ' : 'Score ') + S.score,
       info: 'Next',
       pic: App.round(BALLS[S.next][1]),
       picSize: 1 + S.next * 0.06,
@@ -63,7 +89,7 @@ const Drop = {
         q[0]
       ]),
       ticks: true,
-      buttons: []
+      buttons: [[this.daily ? 'Free Drop' : 'Daily Drop', () => App.play('drop', this.daily ? 0 : DAY()), false]]
     });
   },
   chainPic() {
@@ -89,10 +115,12 @@ const Drop = {
     const { L, R, top, bottom, wide } = Flat,
       W = R - L,
       h = bottom - top,
-      up = (this.rise = wide ? 74 : 92);
-    this.k = Math.min((W - 14) / (BOX.W + 44), (h - 40 * (wide ? 0.8 : 1)) / (BOX.H + up));
+      evoH = wide ? 34 : 44,
+      up = (this.rise = wide ? 70 : 88);
+    this.k = Math.min((W - 14) / (BOX.W + 44), (h - 40 * (wide ? 0.8 : 1) - evoH) / (BOX.H + up));
     this.ox = L + (W - BOX.W * this.k) / 2;
-    this.oy = top + up * this.k + Math.max(0, (h - 40 - (BOX.H + up) * this.k) * 0.6);
+    this.oy = top + up * this.k + Math.max(0, (h - 40 - evoH - (BOX.H + up) * this.k) * 0.55);
+    this.evoY = this.oy + (BOX.H + 36) * this.k + evoH * 0.58;
   },
   // The open wooden crate: back boards, side walls and a floor that lean inward, and a sturdy front frame.
   crate() {
@@ -288,7 +316,7 @@ const Drop = {
     g.font = '600 15px Fredoka, sans-serif';
     g.textAlign = 'center';
     g.fillStyle = '#7a4a2e';
-    g.fillText('Best ' + Math.max(this.best, S.score), B.W / 2, B.H + 23);
+    g.fillText(this.daily ? 'Daily ' + Math.max(this.dailyBest, S.score) : 'Best ' + Math.max(this.best, S.score), B.W / 2, B.H + 23);
     const hot = Math.min(1, S.hot / 1.2),
       near = S.top! < 75;
     if (near) {
@@ -334,6 +362,45 @@ const Drop = {
       g.restore();
     }
     g.restore();
+    // Evolution chain: shows the merge order from chick up to bear right below the crate.
+    {
+      const W = Math.min(Flat.R - Flat.L - 16, (BOX.W + 44) * k + 18),
+        h = Flat.wide ? 30 : 38,
+        x0 = (Flat.L + Flat.R - W) / 2,
+        y = this.evoY,
+        step = (W - 22) / BALLS.length;
+      g.save();
+      g.fillStyle = '#fdf3dfe8';
+      g.strokeStyle = '#c9a27e';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.roundRect(x0, y - h / 2, W, h, h / 2);
+      g.fill();
+      g.stroke();
+      for (let i = 0; i < BALLS.length; i++) {
+        const cx = x0 + 11 + step * (i + 0.5),
+          sz = Math.min(h * 0.72, step * 0.78) * (0.76 + (i / 7) * 0.32),
+          cur = i === S.now,
+          seen = i <= Math.max(S.big, 2);
+        if (cur) {
+          g.fillStyle = '#ffcf45';
+          g.beginPath();
+          g.arc(cx, y, sz * 0.56, 0, 7);
+          g.fill();
+        }
+        g.globalAlpha = seen || cur ? 1 : 0.45;
+        g.drawImage(App.round(BALLS[i][1], 96), cx - sz / 2, y - sz / 2, sz, sz);
+        g.globalAlpha = 1;
+        if (i < BALLS.length - 1) {
+          g.fillStyle = '#b98f6b';
+          g.font = '700 12px Fredoka, sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText('›', cx + step * 0.5, y);
+        }
+      }
+      g.restore();
+    }
     for (const h of this.ghosts) {
       g.globalAlpha = 1 - h.t;
       g.lineWidth = 8 * (1 - h.t) + 1;
@@ -411,14 +478,27 @@ const Drop = {
     this.over = true;
     const S = this.S;
     Sound.lose();
-    const end = () =>
-      App.win(
-        'drop',
-        S.score,
-        this.stars,
-        S.score > this.best ? 'A new best!' : 'Everyone’s fast asleep.',
-        this.done.filter(Boolean).length
-      );
+    const end = () => {
+      if (this.daily) {
+        const fresh = App.recordDailyDrop(this.dayKey, S.score);
+        const biggest = BALLS[Math.min(7, S.big)][0];
+        App.win(
+          'drop',
+          S.score,
+          this.stars,
+          `Daily Drop #${Daily.number(this.dayId)} · Biggest: ${biggest}${fresh ? ' (Today’s best!)' : ''}`,
+          this.done.filter(Boolean).length
+        );
+      } else {
+        App.win(
+          'drop',
+          S.score,
+          this.stars,
+          S.score > this.best ? 'A new best!' : 'Everyone’s fast asleep.',
+          this.done.filter(Boolean).length
+        );
+      }
+    };
     Flat.later(500, () =>
       this.saved
         ? end()

@@ -51,6 +51,13 @@ export const Sound = {
     this.note(620, 760, 0.08, 'sine', 0.14);
     this.note(620, 720, 0.08, 'sine', 0.12, 0.12);
   },
+  frost() {
+    this.note(1350, 980, 0.08, 'triangle', 0.13);
+    this.note(1620, 1280, 0.09, 'sine', 0.1, 0.05);
+  },
+  thaw() {
+    [988, 1319, 1760].forEach((f, i) => this.note(f, f * 1.08, 0.14, 'sine', 0.11, i * 0.045));
+  },
   tick() {
     this.note(700, 900, 0.05, 'sine', 0.08);
   },

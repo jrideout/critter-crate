@@ -1881,9 +1881,29 @@ export const Animals = (() => {
       g.userData.head = k.head;
       return g;
     });
-  let cap: THREE.BufferGeometry | undefined, bow: THREE.BufferGeometry | undefined;
+  let cap: THREE.BufferGeometry | undefined,
+    bow: THREE.BufferGeometry | undefined,
+    iceGeo: THREE.BufferGeometry | undefined,
+    iceMat: THREE.MeshStandardMaterial | undefined;
   return {
     LIST,
+    ice() {
+      iceGeo = iceGeo || new THREE.BoxGeometry(1.04, 1.04, 1.04);
+      iceMat =
+        iceMat ||
+        new THREE.MeshStandardMaterial({
+          color: '#e6f9ff',
+          emissive: '#7ed4f7',
+          emissiveIntensity: 0.25,
+          transparent: true,
+          opacity: 0.36,
+          roughness: 0.14,
+          depthWrite: false
+        });
+      const o = new THREE.Mesh(iceGeo, iceMat);
+      o.raycast = () => {};
+      return o;
+    },
     cap() {
       cap =
         cap ||

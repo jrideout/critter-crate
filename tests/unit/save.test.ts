@@ -31,8 +31,10 @@ describe('App.clean sanitizes corrupted and partial saves', () => {
       stacks: { done: {}, tries: {} },
       snack: { done: {}, tries: {} },
       trio: { done: {}, tries: {} },
+      starlight: { done: {}, tries: {} },
       drop: { best: 0 }
     });
+    expect(broken.secret).toBe(false);
     expect(broken.fluff).toBe(0);
     expect(broken.hearts).toBe(0);
     expect(broken.things).toBe(0);

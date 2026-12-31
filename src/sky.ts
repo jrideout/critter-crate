@@ -17,9 +17,10 @@ export type Art =
   | 'glow'
   | 'balloon'
   | 'isle'
-  | 'shadow';
+  | 'shadow'
+  | 'flake';
 type Thing = Art | 'gull' | 'fly'; // gulls and butterflies are drawn afresh each time, so their wings can move
-export type Air = 'leaves' | 'clouds' | 'petals' | 'bees' | 'bubbles' | 'stars';
+export type Air = 'leaves' | 'clouds' | 'petals' | 'bees' | 'bubbles' | 'stars' | 'snow';
 type Drift = [what: Thing, count: number, size: number, vx: number, vy: number, spin: number, sway: number, alpha: number];
 interface Item {
   k: Thing;
@@ -400,6 +401,26 @@ export const Sky = {
         g.fillStyle = q;
         g.fillRect(0, 0, 256, 256);
       }
+    ],
+    flake: [
+      48,
+      48,
+      g => {
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 3.5;
+        g.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI) / 3;
+          g.beginPath();
+          g.moveTo(24 - Math.cos(a) * 18, 24 - Math.sin(a) * 18);
+          g.lineTo(24 + Math.cos(a) * 18, 24 + Math.sin(a) * 18);
+          g.stroke();
+        }
+        g.fillStyle = '#dff5ff';
+        g.beginPath();
+        g.arc(24, 24, 4.5, 0, 7);
+        g.fill();
+      }
     ]
   } as Record<Art, Picture>,
   // [picture, how many, size, sideways speed, up or down speed, spin, sway, see-through]
@@ -431,6 +452,11 @@ export const Sky = {
       ['star', 34, 0.5, 0, 0, 0, 0, 1],
       ['cloud', 3, 0.9, 6, 0, 0, 0, 0.13],
       ['glow', 9, 0.7, 6, -7, 0, 26, 0.9]
+    ],
+    snow: [
+      ['cloud', 4, 0.9, 6, 0, 0, 0, 0.5],
+      ['flake', 22, 0.75, 10, 28, 0.5, 22, 0.85],
+      ['star', 8, 0.45, 0, 0, 0, 0, 0.7]
     ]
   } as Record<Air, Drift[]>,
   set(theme: Air) {

@@ -181,13 +181,28 @@ addEventListener('keydown', e => {
 
 export function cardModal(m: ModeId, level: number, n: number, line: string, out: string[]) {
   Sound.win();
-  const drop = m === 'drop';
+  const drop = m === 'drop',
+    replayDrop = drop && Flat.mode ? Flat.mode.level : 0;
   modal(
     drop ? 'Score ' + level : 'Level ' + (level + 1) + ' done!',
     `<div class="st" role="img" aria-label="${n} of 3 stars">${[0, 1, 2].map(q => `<svg viewBox="0 0 24 24" class="${q < n ? '' : 'off'}">${STAR}</svg>`).join('')}</div><p>${line}</p>${out.map(t => `<p class="got">${t}</p>`).join('')}`,
     [
       ['Games', () => leave(picker)],
-      [drop ? 'Play again' : 'Next level', () => leave(() => nav.play(m, drop ? 0 : level + 1)), 'leaf']
+      [drop ? 'Play again' : 'Next level', () => leave(() => nav.play(m, drop ? replayDrop : level + 1)), 'leaf']
+    ]
+  );
+}
+
+export function unlockSecret(go?: () => void) {
+  Save.secret = true;
+  keep();
+  Sound.win();
+  modal(
+    'A secret in the stars!',
+    '<p>You found Nimbus’s hidden game: <b>Starlight</b>! Connect each critter to its twin with a ribbon of starlight without crossing paths.</p>',
+    [
+      ['Later', go],
+      ['Play Starlight', () => nav.play('starlight', App.next('starlight')), 'leaf']
     ]
   );
 }
@@ -195,7 +210,7 @@ export function cardModal(m: ModeId, level: number, n: number, line: string, out
 export function guide() {
   modal(
     'The cubes',
-    (['plain', ...(['sleepy', 'friend', 'shy', 'dizzy'] as const).filter(k => Save.met.includes(k))] as const)
+    (['plain', ...(['sleepy', 'friend', 'shy', 'dizzy', 'frost'] as const).filter(k => Save.met.includes(k))] as const)
       .map(k => `<div class="cu"><img alt="" src="${cubePic(k)}"><div><b>${LOOK[k].name}</b>${LOOK[k].rule}</div></div>`)
       .join('') + '<p>A bump wastes a move. Bonking the animal wastes two.</p>',
     [['Got it', null, true]]
@@ -536,11 +551,11 @@ export function map() {
     X = (i: number) => 50 + 25 * Math.sin(i * 1.15),
     Y = (i: number) => Math.floor(i / 4) * band + 118 + (i % 4) * gap,
     T = $('map'),
-    colors = ['#a8d98c', '#9fd8a0', '#b6d594', '#d3d987', '#94d6a8', '#8fb7a4'];
+    colors = ['#a8d98c', '#9fd8a0', '#b6d594', '#d3d987', '#94d6a8', '#8fb7a4', '#c2e2f2'];
   let h = '';
   for (let g = 0; g < groups; g++) {
     const f = g % 2 ? 'translate(360 0) scale(-1 1)' : '';
-    h += `<div class="isle" style="top:${g * band}px;height:${band}px"><svg viewBox="0 0 360 ${band}" preserveAspectRatio="none"><g transform="${f}"><path d="M20 90V500Q60 545 96 548 Q130 596 176 566 Q216 604 262 556 Q318 548 342 496V110Z" fill="#b48a66" stroke="#7d5a40" stroke-width="3"/><path d="M34 512Q80 530 104 528T180 544T256 534T330 500" fill="none" stroke="#96704f" stroke-width="9" stroke-linecap="round"/><path d="M22 120Q14 40 88 44Q130 16 190 34Q262 14 304 52Q352 70 342 150Q352 260 338 330Q352 430 334 494Q300 534 232 514Q180 540 122 514Q50 530 24 484Q8 420 24 330Q10 230 22 120Z" fill="${colors[g % 6]}" stroke="#5f8f52" stroke-width="3"/><path d="M60 130Q90 80 160 84M210 470Q270 480 296 440" stroke="#ffffff55" stroke-width="12" stroke-linecap="round" fill="none"/>${TREE(58, 128, 1)}${TREE(305, 208, 1.15, '#7cc57c')}${TREE(52, 372, 0.9, g % 3 === 2 ? '#f5a9c0' : '#7cc57c')}${TREE(300, 470, 0.85)}<g fill="#fff">${[
+    h += `<div class="isle" style="top:${g * band}px;height:${band}px"><svg viewBox="0 0 360 ${band}" preserveAspectRatio="none"><g transform="${f}"><path d="M20 90V500Q60 545 96 548 Q130 596 176 566 Q216 604 262 556 Q318 548 342 496V110Z" fill="#b48a66" stroke="#7d5a40" stroke-width="3"/><path d="M34 512Q80 530 104 528T180 544T256 534T330 500" fill="none" stroke="#96704f" stroke-width="9" stroke-linecap="round"/><path d="M22 120Q14 40 88 44Q130 16 190 34Q262 14 304 52Q352 70 342 150Q352 260 338 330Q352 430 334 494Q300 534 232 514Q180 540 122 514Q50 530 24 484Q8 420 24 330Q10 230 22 120Z" fill="${colors[g % colors.length]}" stroke="#5f8f52" stroke-width="3"/><path d="M60 130Q90 80 160 84M210 470Q270 480 296 440" stroke="#ffffff55" stroke-width="12" stroke-linecap="round" fill="none"/>${TREE(58, 128, 1)}${TREE(305, 208, 1.15, '#7cc57c')}${TREE(52, 372, 0.9, g % 3 === 2 ? '#f5a9c0' : '#7cc57c')}${TREE(300, 470, 0.85)}<g fill="#fff">${[
       [290, 110],
       [70, 230],
       [308, 320],
@@ -550,7 +565,7 @@ export function map() {
       .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="5"/><circle cx="${x + 9}" cy="${y + 5}" r="4" fill="#ffd75e"/>`)
       .join(
         ''
-      )}</g></g>${g < groups - 1 ? `<g stroke="#7d5a40" stroke-width="3" fill="#c79a6d">${[0, 1, 2, 3, 4, 5, 6].map(q => `<rect x="156" y="${522 + q * 17}" width="48" height="13" rx="4"/>`).join('')}</g>` : ''}</svg><b class="pill">${ISLANDS[g % 6].name}</b></div>`;
+      )}</g></g>${g < groups - 1 ? `<g stroke="#7d5a40" stroke-width="3" fill="#c79a6d">${[0, 1, 2, 3, 4, 5, 6].map(q => `<rect x="156" y="${522 + q * 17}" width="48" height="13" rx="4"/>`).join('')}</g>` : ''}</svg><b class="pill">${ISLANDS[g % ISLANDS.length].name}</b></div>`;
   }
   h += `<svg class="path" viewBox="0 0 100 ${groups * band}" preserveAspectRatio="none">${Array.from(
     { length: groups },
@@ -576,7 +591,9 @@ export function mpause() {
     i = m.level;
   menu('Paused', [
     [id === 'drop' ? 'Start again' : 'Restart level', () => nav.play(id, i), 'bark'],
-    ...(id === 'drop' ? [] : [['Choose a level', () => levels(id as Levelled)] as Item]),
+    ...(id === 'drop'
+      ? [[i >= 100000 ? 'Play Free Drop' : 'Play Daily Drop', () => nav.play('drop', i >= 100000 ? 0 : DAY())] as Item]
+      : [['Choose a level', () => levels(id as Levelled)] as Item]),
     ['All games', picker]
   ]);
   $('vr').lastChild!.textContent = 'Resume';
@@ -626,8 +643,8 @@ function art(m: ModeId, c: HTMLCanvasElement) {
   g.scale(2, 2);
   const sky = g.createLinearGradient(0, 0, 0, H),
     im = (q: HTMLCanvasElement, x: number, y: number, s: number) => g.drawImage(q, x - s / 2, y - s / 2, s, s);
-  sky.addColorStop(0, { crate: '#c9ecdf', stacks: '#cfe9fb', snack: '#ffe3d6', trio: '#fbe6bd', drop: '#cfeafa' }[m]);
-  sky.addColorStop(1, '#fffaf0');
+  sky.addColorStop(0, { crate: '#c9ecdf', stacks: '#cfe9fb', snack: '#ffe3d6', trio: '#fbe6bd', drop: '#cfeafa', starlight: '#24295c' }[m]);
+  sky.addColorStop(1, m === 'starlight' ? '#463d84' : '#fffaf0');
   g.fillStyle = sky;
   g.fillRect(0, 0, W, H);
   g.lineCap = g.lineJoin = 'round';
@@ -727,6 +744,45 @@ function art(m: ModeId, c: HTMLCanvasElement) {
     im(App.head(5), W * 0.72, H * 0.78, H * 0.42);
     im(App.head(6), W * 0.5, H * 0.22, H * 0.36);
   }
+  if (m === 'starlight') {
+    for (const [x, y, r] of [
+      [0.14, 0.22, 3],
+      [0.48, 0.16, 4],
+      [0.86, 0.26, 3],
+      [0.52, 0.84, 3.5],
+      [0.24, 0.78, 2.5]
+    ])
+      Flat.star(g, W * x, H * y, r);
+    const ribbon = (col: string, pts: [number, number][]) => {
+      g.strokeStyle = col + '55';
+      g.lineWidth = 14;
+      g.beginPath();
+      pts.forEach(([x, y], i) => (i ? g.lineTo(W * x, H * y) : g.moveTo(W * x, H * y)));
+      g.stroke();
+      g.strokeStyle = col;
+      g.lineWidth = 6;
+      g.stroke();
+      g.strokeStyle = '#fffaf0cc';
+      g.lineWidth = 2;
+      g.stroke();
+    };
+    ribbon('#ff8e6b', [
+      [0.22, 0.36],
+      [0.5, 0.36],
+      [0.5, 0.66],
+      [0.78, 0.66]
+    ]);
+    ribbon('#ffd859', [
+      [0.22, 0.7],
+      [0.36, 0.7],
+      [0.36, 0.52],
+      [0.78, 0.32]
+    ]);
+    im(App.head(0), W * 0.22, H * 0.36, H * 0.42);
+    im(App.head(0), W * 0.78, H * 0.66, H * 0.42);
+    im(App.head(6), W * 0.22, H * 0.7, H * 0.4);
+    im(App.head(6), W * 0.78, H * 0.32, H * 0.4);
+  }
 }
 
 export function picker() {
@@ -806,11 +862,32 @@ export function picker() {
       return b;
     })
   );
+  const sec = $('secret');
+  sec.hidden = !Save.secret;
+  if (Save.secret) {
+    const c = document.createElement('canvas'),
+      b = document.createElement('b'),
+      s = document.createElement('small'),
+      q = document.createElement('span'),
+      at = App.next('starlight');
+    c.width = 368;
+    c.height = 216;
+    art('starlight', c);
+    b.textContent = '★ Starlight';
+    s.textContent = at ? 'Secret game · Level ' + (at + 1) : 'Secret game · Connect the starry twins';
+    q.append(b, s);
+    sec.replaceChildren(c, q);
+    sec.onclick = () => {
+      Sound.wake();
+      Sound.tick();
+      nav.enter('starlight');
+    };
+  }
   $('picker').scrollTop = 0;
   if (day.chest) leave(picker);
 }
 
-// ---------- between games: the chest, the ending, the home screen card. Never during play ----------
+// ---------- between games: the chest, the ending, the secret, the home screen card. Never during play ----------
 export function leave(go: () => void) {
   const d = App.today(),
     on = () => leave(go);
@@ -824,6 +901,7 @@ export function leave(go: () => void) {
     keep();
     return nav.endingComic(on);
   }
+  if (!Save.secret && (Save.done[27] || Save.keeps.length >= 4)) return unlockSecret(on);
   if (Phone.can && !Save.app) return Phone.card(go);
   go();
 }

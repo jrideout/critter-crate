@@ -11,7 +11,7 @@ interface Tune {
   seed: number;
 }
 type Outlet = GainNode & { rest: AudioNode[] };
-export type TuneName = 'home' | 'crate' | 'stacks' | 'snack' | 'trio' | 'drop' | 'meadow' | 'night';
+export type TuneName = 'home' | 'crate' | 'stacks' | 'snack' | 'trio' | 'drop' | 'starlight' | 'meadow' | 'night';
 
 export const Music = {
   on: true,
@@ -29,6 +29,7 @@ export const Music = {
     snack: { root: 62, bpm: 104, beats: 4, bars: [0, 3, 0, 4], seed: 34 },
     trio: { root: 58, bpm: 80, beats: 4, bars: [0, 5, 1, 4], seed: 45 },
     drop: { root: 63, bpm: 76, beats: 3, bars: [0, 3, 0, 4], seed: 57 },
+    starlight: { root: 64, bpm: 78, beats: 3, bars: [0, 5, 3, 4], seed: 91 },
     meadow: { root: 60, bpm: 74, beats: 4, bars: [0, 2, 3, 0], seed: 68 },
     night: { root: 57, bpm: 60, beats: 3, bars: [0, 3, 5, 4], seed: 79 }
   } as Record<TuneName, Tune>,

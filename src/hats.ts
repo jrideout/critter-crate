@@ -168,7 +168,7 @@ export const Hats = {
   },
   stars(S: SaveData) {
     const sum = (o: Tally) => Object.values(o).reduce((a, b) => a + b, 0);
-    return sum(S.done) + (['stacks', 'snack', 'trio'] as const).reduce((n, m) => n + sum(S.modes[m].done), 0);
+    return sum(S.done) + (['stacks', 'snack', 'trio', 'starlight'] as const).reduce((n, m) => n + sum(S.modes[m].done), 0);
   },
   open(S: SaveData) {
     const n = this.stars(S);

@@ -31,9 +31,9 @@ async function solveCrate(page: Page) {
   });
 }
 
-const MET = { story: true, app: true, met: ['sleepy', 'friend', 'shy', 'dizzy'] };
+const MET = { story: true, app: true, met: ['sleepy', 'friend', 'shy', 'dizzy', 'frost'] };
 
-for (const level of [1, 9, 15, 25])
+for (const level of [1, 9, 15, 25, 28])
   test(`Crate Rescue: level ${level} can be won by tapping`, async ({ page, start }) => {
     await start({ ...MET, done: {} });
     await page.evaluate(i => __crate.openLevel(i), level - 1);
@@ -177,6 +177,16 @@ function playFlat([mode, level]: [string, number]) {
       send('pointermove', x, y);
       send('pointerup', x, y);
       run(4);
+    },
+    starlight() {
+      if (M.over) return run(6);
+      const pair = M.G.pairs.find((p: any) => !M.G.isPaired(p.id));
+      if (!pair) return run(6);
+      const pts = pair.solution.map((c: number) => M.xy(c));
+      send('pointerdown', pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) send('pointermove', pts[i].x, pts[i].y);
+      send('pointerup', pts[pts.length - 1].x, pts[pts.length - 1].y);
+      run(10);
     }
   };
   return (async () => {
@@ -209,10 +219,38 @@ for (const [mode, level, title] of [
   ['trio', 1, 'Level 1 done!'],
   ['trio', 8, 'Level 8 done!'],
   ['trio', 15, 'Level 15 done!'],
-  ['drop', 1, /^Score \d+$/]
+  ['drop', 1, /^Score \d+$/],
+  ['starlight', 1, 'Level 1 done!'],
+  ['starlight', 6, 'Level 6 done!']
 ] as const)
   test(`${mode}: level ${level} can be played to the end`, async ({ page, start }) => {
     await start({ ...MET, done: { 0: 3 } });
     expect(await page.evaluate(playFlat, [mode, level - 1] as [string, number])).toMatch(title);
     await expect(page.locator('.st')).toHaveAttribute('aria-label', /of 3 stars/);
   });
+
+test('secret game Starlight unlocks by tapping the title critter 5 times and appears in picker', async ({ page, start }) => {
+  await start({ ...MET, done: { 0: 3 } });
+  await page.evaluate(() => {
+    // Tapping the title critter 5 times unlocks the secret game.
+    const pos = __crate.home({ x: 0.42, y: 0.36, z: 0.42 }).project(__crate.cam),
+      x = ((pos.x + 1) / 2) * innerWidth,
+      y = ((1 - pos.y) / 2) * innerHeight;
+    for (let i = 0; i < 5; i++) __crate.press(x, y);
+  });
+  await expect(page.locator('#vh')).toHaveText('A secret in the stars!');
+  await page.locator('#vr button').last().tap();
+  await expect(page.locator('body')).toHaveAttribute('data-s', 'mini');
+  await expect(page.locator('#mlv')).toHaveText('Starlight 1');
+  await page.evaluate(() => __crate.picker());
+  await expect(page.locator('#secret')).toBeVisible();
+  await expect(page.locator('#secret')).toContainText('Starlight');
+});
+
+test('Daily Drop opens with a deterministic daily seed and label', async ({ page, start }) => {
+  await start({ ...MET, done: { 0: 3 } });
+  await page.evaluate(() => __crate.play('drop', __crate.DAY()));
+  await expect(page.locator('body')).toHaveAttribute('data-s', 'mini');
+  await expect(page.locator('#mlv')).toContainText('Daily · ');
+  await expect(page.locator('#mfoot button')).toContainText('Free Drop');
+});

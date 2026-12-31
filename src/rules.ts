@@ -1,6 +1,6 @@
 // The rules of the puzzle, the level builder and the solver. No drawing in here, so node can run it too.
 export type Vec3 = [number, number, number];
-export type Kind = 'plain' | 'sleepy' | 'shy' | 'friend' | 'dizzy';
+export type Kind = 'plain' | 'sleepy' | 'shy' | 'friend' | 'dizzy' | 'frost';
 export type Kinds = Partial<Record<Kind, number>>;
 export interface Cell {
   x: number;
@@ -29,6 +29,7 @@ export interface Hit {
 export type Tap =
   | { r: 'wake' }
   | { r: 'shy' }
+  | { r: 'frost' }
   | { r: 'go'; go: number[]; dirs: number[] }
   | { r: 'bonk' | 'bump'; go: number[]; dirs: number[]; hits: (Hit | null)[] };
 export type Shape = 'box' | 'bun' | 'ball' | 'gem' | 'steps' | 'plus' | 'ears' | 'pillar' | 'heart' | 'crown' | 'whale' | 'arch';
@@ -68,6 +69,7 @@ export class Puzzle {
   core: Set<string>;
   size: Vec3;
   at: Map<string, number>;
+  adj: number[][]; // orthogonal neighbour ids at start, used by frost cubes
   reach: number;
   plan!: number[]; // an order of taps that works
   ok!: boolean;
@@ -78,6 +80,9 @@ export class Puzzle {
     this.core = new Set(core);
     this.size = size;
     this.at = new Map(blocks.map(b => [key(b.x, b.y, b.z), b.id]));
+    this.adj = blocks.map(b =>
+      DIRS.map(([i, j, k]) => this.at.get(key(b.x + i, b.y + j, b.z + k))).filter((id): id is number => id !== undefined)
+    );
     this.reach = 1 + Math.max(...blocks.flatMap(b => [Math.abs(b.x), Math.abs(b.y), Math.abs(b.z)]));
   }
   start(): State {
@@ -120,9 +125,15 @@ export class Puzzle {
   sneaks(s: State, b: Block) {
     return DIRS.some((_, d) => d !== b.d && !this.meets(s, b, d));
   }
+  // A frost cube stays iced in until at least one touching cube leaves.
+  frozen(s: State, b: Block) {
+    const ns = this.adj[b.id];
+    return b.k === 'frost' && ns.length > 0 && ns.every(id => s.left.has(id));
+  }
   // Tap a cube. Changes the state when the cube wakes or leaves. seen: is a shy cube's face towards the player?
   tap(s: State, id: number, seen: boolean): Tap {
     const b = this.blocks[id];
+    if (this.frozen(s, b)) return { r: 'frost' };
     if (b.k === 'sleepy' && !s.awake.has(id)) {
       s.awake.add(id);
       return { r: 'wake' };
@@ -143,6 +154,7 @@ export class Puzzle {
     for (const id of s.left) {
       const b = this.blocks[id];
       if (b.k === 'friend' && b.mate! < id) continue;
+      if (this.frozen(s, b)) continue;
       if (b.k === 'shy' && !this.sneaks(s, b)) continue;
       if (!this.meets(s, b, this.dir(b, s.m)) && (b.k !== 'friend' || !this.meets(s, this.blocks[b.mate!], this.blocks[b.mate!].d)))
         out.push(id);
@@ -353,6 +365,7 @@ export function build(def: LevelDef) {
       b.at = ((-m % 4) + 4) % 4;
       left--;
     }
+  if (kinds.frost) pick('frost', kinds.frost, b => p.adj[b.id].length > 0 && works());
   p.plan = plan;
   p.ok = works();
   p.n = n;

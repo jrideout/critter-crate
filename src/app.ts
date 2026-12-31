@@ -3,7 +3,7 @@ import { Sound } from './sound';
 import { HATS, Hats } from './hats';
 import type { Kind } from './rules';
 
-export type Levelled = 'stacks' | 'snack' | 'trio';
+export type Levelled = 'stacks' | 'snack' | 'trio' | 'starlight';
 export type ModeId = 'crate' | 'drop' | Levelled;
 export type Tally = Record<number, number>;
 // A crate put aside in the middle of play.
@@ -42,7 +42,7 @@ export interface SaveData {
   sound: boolean;
   buzz: boolean;
   music?: boolean;
-  modes: Record<Levelled, Progress> & { drop: { best: number } };
+  modes: Record<Levelled, Progress> & { drop: { best: number; daily?: { d: string; best: number } } };
   fam: Tally;
   fed: Tally;
   hat: Tally;
@@ -55,6 +55,7 @@ export interface SaveData {
   story?: boolean;
   ended?: boolean;
   app?: boolean;
+  secret?: boolean;
 }
 export type Button = [label: string, tap?: (() => unknown) | null, look?: string | true];
 export interface AppHost {
@@ -188,7 +189,7 @@ export const App = {
       }
       return out;
     };
-    const KINDS = new Set<Kind>(['plain', 'sleepy', 'shy', 'friend', 'dizzy']);
+    const KINDS = new Set<Kind>(['plain', 'sleepy', 'shy', 'friend', 'dizzy', 'frost']);
     const MODE_IDS = new Set<ModeId>(['crate', 'stacks', 'snack', 'trio', 'drop']);
     S.done = tidy(S.done, 0, 3);
     for (const k of ['fam', 'fed'] as const) S[k] = tidy(S[k], 0, 9999);
@@ -209,17 +210,23 @@ export const App = {
       ...(rawDay && rawDay.chest ? { chest: true } : {})
     };
     const M = (S.modes = S.modes && typeof S.modes === 'object' && !Array.isArray(S.modes) ? S.modes : ({} as SaveData['modes']));
-    for (const m of ['stacks', 'snack', 'trio'] as const)
+    for (const m of ['stacks', 'snack', 'trio', 'starlight'] as const)
       if (M[m] && typeof M[m] === 'object' && !Array.isArray(M[m])) {
         M[m].done = tidy(M[m].done, 1, 3);
         M[m].tries = tidy(M[m].tries, 0, 9999);
       } else {
         M[m] = { done: {}, tries: {} };
       }
-    M.drop =
-      M.drop && typeof M.drop === 'object' && !Array.isArray(M.drop)
-        ? { best: Math.max(0, Math.floor(Number(M.drop.best)) || 0) }
-        : { best: 0 };
+    S.secret = !!S.secret;
+    const rawDrop = M.drop && typeof M.drop === 'object' && !Array.isArray(M.drop) ? M.drop : null;
+    const rawDailyDrop =
+      rawDrop && rawDrop.daily && typeof rawDrop.daily === 'object' && typeof rawDrop.daily.d === 'string'
+        ? { d: rawDrop.daily.d, best: Math.max(0, Math.floor(Number(rawDrop.daily.best)) || 0) }
+        : undefined;
+    M.drop = {
+      best: rawDrop ? Math.max(0, Math.floor(Number(rawDrop.best)) || 0) : 0,
+      ...(rawDailyDrop ? { daily: rawDailyDrop } : {})
+    };
     const whole = (v: unknown, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.floor(Number(v)) || 0)),
       days: Record<number, DayLog> = {};
     for (const [d, q] of Object.entries(S.days && typeof S.days === 'object' ? S.days : {}))
@@ -253,11 +260,23 @@ export const App = {
   best() {
     return this.S.modes.drop.best || 0;
   },
+  dailyDropBest(dayKey: string) {
+    const q = this.S.modes.drop.daily;
+    return q && q.d === dayKey ? q.best : 0;
+  },
+  recordDailyDrop(dayKey: string, score: number) {
+    const prev = this.dailyDropBest(dayKey);
+    const best = Math.max(prev, score);
+    this.S.modes.drop.daily = { d: dayKey, best };
+    this.keep();
+    return score > prev;
+  },
   isles() {
     return ISLES.filter(n => this.S.fluff >= n).length;
   },
   // The first win of the day in a mode earns a stamp and a growing bonus. Returns lines to show on the win card, never in the middle of play.
   stamp(m: ModeId) {
+    if (m === 'starlight') return [];
     const d = this.today();
     if (d.won.includes(m)) return [];
     d.won.push(m);
@@ -316,6 +335,12 @@ export const App = {
         const n = this.met2 || 0;
         if (n) out.push(n + (n > 1 ? ' relatives' : ' relative') + ' reunited');
         this.met2 = 0;
+      }
+      if (m === 'starlight' && first) {
+        const was = this.isles();
+        S.fluff += 6;
+        out.push('+6 cloud fluff');
+        if (this.isles() > was) out.push('A new island has joined your meadow!');
       }
       out.push(...this.stamp(m));
     }

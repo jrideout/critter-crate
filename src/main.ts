@@ -14,6 +14,7 @@ import './stacks';
 import './snapper';
 import './trio';
 import './drop';
+import './starlight';
 import { Meadow, type Folk } from './meadow';
 import { keepOffline, trySwap } from './offline';
 import { $, DAY, Save, STAR, buzz, calm, clampN, dayLog, isDay, keep, putBy, streak, upTo, type Screen } from './save';
@@ -29,6 +30,7 @@ import {
   clearConfetti,
   clearLand,
   clearPile,
+  confetti,
   daylight,
   fit,
   flushPortrait,
@@ -73,6 +75,7 @@ import {
   settings,
   snap,
   stepScenePic,
+  unlockSecret,
   wireUi
 } from './ui';
 import { BEGIN, ENDING, chest, comic, luggage, story } from './story';
@@ -80,6 +83,7 @@ import {
   clearCrate,
   finishDay,
   getCrate,
+  highlightMate,
   hint,
   home,
   initCrateHud,
@@ -104,7 +108,8 @@ const LOOKS: Record<Exclude<ModeId, 'crate'>, [string, string, Air]> = {
   stacks: ['#e6f6ff', '#a9d6ee', 'clouds'],
   snack: ['#fff1e0', '#f9c9b4', 'petals'],
   trio: ['#fbf0dc', '#e9cfa8', 'leaves'],
-  drop: ['#dff3ff', '#9fcdeb', 'clouds']
+  drop: ['#dff3ff', '#9fcdeb', 'clouds'],
+  starlight: ['#353a7a', '#191c42', 'stars']
 };
 
 function show(s: Screen) {
@@ -231,7 +236,7 @@ function lay(wide: boolean) {
     return l;
   });
   shine();
-  $('count').textContent = q.count + ' / ' + (LEVELS.length + 1);
+  $('count').textContent = q.count + ' / ' + (Animals.LIST.length + 1);
   stage.girth = q.reach;
   stage.span = (q.high - q.low) / 2;
   stage.shadow = q.R + 3 + n * 2;
@@ -276,7 +281,13 @@ function bio() {
     const goal = ISLES[App.isles()];
     box.replaceChildren(
       p(goal ? 'Cloud fluff ' + Save.fluff + ' of ' + goal : 'Every island is home', 'b'),
-      p(goal ? 'Win games to lift a new island into the meadow.' : 'Tap anyone to say hello.')
+      p(
+        night() && !Save.secret
+          ? 'Psst… the critter on the title screen loves being tapped five times.'
+          : goal
+            ? 'Win games to lift a new island into the meadow.'
+            : 'Tap anyone to say hello.'
+      )
     );
     return;
   }
@@ -415,13 +426,20 @@ const cv = $<HTMLCanvasElement>('view'),
 let moved = 0,
   pinch = 0,
   slop = 6,
-  pressed: THREE.Object3D | null = null;
+  pressed: THREE.Object3D | null = null,
+  pressedMate: THREE.Object3D | null = null;
 const letGo = () => {
   if (pressed) {
     const m = pressed;
     pressed = null;
     if (m.userData.id !== undefined) m.scale.setScalar(1);
   }
+  if (pressedMate) {
+    const m = pressedMate;
+    pressedMate = null;
+    if (m.userData.id !== undefined) m.scale.setScalar(1);
+  }
+  highlightMate(null);
 }; // a cube squashes under the finger; slide off and nothing happens
 const gapOf = () => {
   const [a, b] = [...fingers.values()];
@@ -442,6 +460,15 @@ cv.addEventListener('pointerdown', e => {
     if (h && h.userData.id !== undefined && !anims.size) {
       pressed = h;
       h.scale.setScalar(0.91);
+      const b = G.p.blocks[h.userData.id];
+      if (b.k === 'friend' && b.mate !== undefined) {
+        const mate = G.mesh.get(b.mate);
+        if (mate) {
+          pressedMate = mate;
+          mate.scale.setScalar(0.91);
+          highlightMate(b.id);
+        }
+      }
     }
   } else {
     letGo();
@@ -453,7 +480,14 @@ cv.addEventListener('pointerdown', e => {
 
 cv.addEventListener('pointermove', e => {
   const f = fingers.get(e.pointerId);
-  if (!f) return;
+  if (!f) {
+    if (e.pointerType === 'mouse' && stage.mode === 'play' && $('veil').hidden && !anims.size) {
+      const G = getCrate(),
+        h = G && !G.over ? under(e.clientX, e.clientY, 6) : null;
+      highlightMate(h && h.userData.id !== undefined ? h.userData.id : null);
+    }
+    return;
+  }
   const dx = e.clientX - f.x,
     dy = e.clientY - f.y;
   f.x = e.clientX;
@@ -500,6 +534,9 @@ cv.addEventListener(
   { passive: false }
 );
 
+let secretTaps = 0,
+  secretAt = 0;
+
 function press(x: number, y: number) {
   if (!$('veil').hidden) return;
   const h = under(x, y, slop);
@@ -507,8 +544,31 @@ function press(x: number, y: number) {
   if (stage.mode === 'meadow') greet(h as Folk);
   else if (h === stage.animal) {
     stage.hop = 1;
-    Sound.squeak();
     buzz(10);
+    if (stage.mode === 'title' && !Save.secret) {
+      const now = performance.now();
+      secretTaps = now - secretAt > 3500 ? 1 : secretTaps + 1;
+      secretAt = now;
+      if (secretTaps >= 5) {
+        secretTaps = 0;
+        if (!calm) confetti(0.68);
+        unlockSecret();
+        return;
+      }
+      Sound.hop(secretTaps);
+      for (let i = 0; i < 3; i++)
+        puff(
+          'star',
+          stage.animal.position.clone().add(V((i - 1) * 0.35, 0.7, 0.4)),
+          V((i - 1) * 0.6, 1.3 + i * 0.2, 0),
+          0.24,
+          0.48,
+          750,
+          i * 60
+        );
+      return;
+    }
+    Sound.squeak();
   } else if (stage.mode === 'play') tapCube(h.userData.id);
   else if (stage.mode === 'title') {
     wobble(h, 0.14);
@@ -816,6 +876,7 @@ font
   ENDING,
   story,
   luggage,
+  unlockSecret,
   get G() {
     return getCrate();
   },

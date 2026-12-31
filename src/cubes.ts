@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { DIRS, type Block, type Puzzle } from './rules';
 
-type Plain = 'plain' | 'ouch' | 'sleepy' | 'awake' | 'shy' | 'dizzy';
+type Plain = 'plain' | 'ouch' | 'sleepy' | 'awake' | 'shy' | 'dizzy' | 'frost' | 'thawed';
 export type Face = Plain | `friend${number}`; // friends come in one look for each ribbon
 
 export const LOOK = {
@@ -18,13 +18,19 @@ export const LOOK = {
   friend: {
     c: '#fbd25c',
     name: 'Best friends',
-    rule: 'Two cubes tied by the same ribbon always fly off together, so both of them need a clear way out.'
+    rule: 'Two cubes tied by the same ribbon and symbol always fly off together, so both need a clear way out.'
   },
   dizzy: {
     c: '#79c3ee',
     name: 'Dizzy',
     rule: 'It makes a quarter turn every time another cube leaves. Wait for the right moment, and never send it into the animal!'
   },
+  frost: {
+    c: '#9ce4f8',
+    name: 'Frost',
+    rule: 'Frozen solid! Free any touching cube first to crack its ice, then tap to send it off.'
+  },
+  thawed: { c: '#c8f1fc' },
   ribbons: [
     '#e8394d',
     '#3b6fe0',
@@ -52,7 +58,7 @@ export const Cubes = {
   mat: null! as THREE.MeshStandardMaterial,
   // Every picture that goes on a cube is drawn once into one big sheet: arrow side, face, and back, for each look.
   init(aniso: number) {
-    this.looks = ['plain', 'ouch', 'sleepy', 'awake', 'shy', 'dizzy', ...LOOK.ribbons.map((_, i): Face => `friend${i}`)];
+    this.looks = ['plain', 'ouch', 'sleepy', 'awake', 'shy', 'dizzy', 'frost', 'thawed', ...LOOK.ribbons.map((_, i): Face => `friend${i}`)];
     const T = this.T,
       n = this.looks.length * 3,
       c = document.createElement('canvas');
@@ -89,9 +95,107 @@ export const Cubes = {
   },
   art(g: CanvasRenderingContext2D, k: Face, side: number) {
     const fr = k.startsWith('friend'),
+      tie = fr ? +k.slice(6) : -1,
       base = LOOK[fr ? 'friend' : (k as Plain)].c,
       ink = LOOK.ink,
-      rib = fr && LOOK.ribbons[+k.slice(6)];
+      rib = fr && LOOK.ribbons[tie];
+    // Distinct high-contrast emblem for each friend pair so pairs read clearly by shape as well as colour.
+    const emblem = (idx: number, cx: number, cy: number, r: number, fill: string, edge?: string) => {
+      g.save();
+      g.translate(cx, cy);
+      g.fillStyle = fill;
+      g.beginPath();
+      switch (idx % 12) {
+        case 0: // heart
+          g.moveTo(0, r * 0.95);
+          g.bezierCurveTo(-r * 1.45, r * 0.05, -r * 0.8, -r * 1.05, 0, -r * 0.35);
+          g.bezierCurveTo(r * 0.8, -r * 1.05, r * 1.45, r * 0.05, 0, r * 0.95);
+          break;
+        case 1: // star
+          for (let i = 0; i < 10; i++) {
+            const a = (i * Math.PI) / 5 - Math.PI / 2,
+              q = i % 2 ? r * 0.48 : r * 1.08;
+            g.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+          }
+          g.closePath();
+          break;
+        case 2: // diamond
+          g.moveTo(0, -r * 1.08);
+          g.lineTo(r * 0.88, 0);
+          g.lineTo(0, r * 1.08);
+          g.lineTo(-r * 0.88, 0);
+          g.closePath();
+          break;
+        case 3: // clover
+          for (let i = 0; i < 3; i++) {
+            const a = (i * Math.PI * 2) / 3 - Math.PI / 2;
+            g.moveTo(Math.cos(a) * r * 0.46 + r * 0.48, Math.sin(a) * r * 0.46);
+            g.arc(Math.cos(a) * r * 0.46, Math.sin(a) * r * 0.46, r * 0.48, 0, 7);
+          }
+          break;
+        case 4: // moon
+          g.arc(0, 0, r * 0.95, 0.5, 4.9);
+          g.arc(r * 0.38, -r * 0.25, r * 0.72, 4.5, 0.9, true);
+          g.closePath();
+          break;
+        case 5: // triangle
+          g.moveTo(0, -r);
+          g.lineTo(r, r * 0.85);
+          g.lineTo(-r, r * 0.85);
+          g.closePath();
+          break;
+        case 6: // flower
+          for (let i = 0; i < 5; i++) {
+            const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
+            g.moveTo(Math.cos(a) * r * 0.55 + r * 0.38, Math.sin(a) * r * 0.55);
+            g.arc(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55, r * 0.38, 0, 7);
+          }
+          g.moveTo(r * 0.34, 0);
+          g.arc(0, 0, r * 0.34, 0, 7);
+          break;
+        case 7: // rounded square
+          g.roundRect(-r * 0.82, -r * 0.82, r * 1.64, r * 1.64, r * 0.28);
+          break;
+        case 8: // hexagon
+          for (let i = 0; i < 6; i++) {
+            const a = (i * Math.PI) / 3 - Math.PI / 6;
+            g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+          }
+          g.closePath();
+          break;
+        case 9: // plus / cross
+          g.roundRect(-r * 0.34, -r * 0.96, r * 0.68, r * 1.92, r * 0.22);
+          g.roundRect(-r * 0.96, -r * 0.34, r * 1.92, r * 0.68, r * 0.22);
+          break;
+        case 10: // ring (donut)
+          g.arc(0, 0, r * 0.95, 0, 7);
+          g.moveTo(r * 0.45, 0);
+          g.arc(0, 0, r * 0.45, 0, 7, true);
+          break;
+        default: // bowtie / hourglass
+          g.moveTo(-r, -r * 0.72);
+          g.lineTo(r, r * 0.72);
+          g.lineTo(r, -r * 0.72);
+          g.lineTo(-r, r * 0.72);
+          g.closePath();
+      }
+      if (edge) {
+        g.strokeStyle = edge;
+        g.lineWidth = Math.max(3, r * 0.26);
+        g.stroke();
+      }
+      g.fill('evenodd');
+      g.restore();
+    };
+    const snowflake = (cx: number, cy: number, r: number, col: string) => {
+      line(Math.max(4, r * 0.22), col, () => {
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI) / 3;
+          g.moveTo(cx - Math.cos(a) * r, cy - Math.sin(a) * r);
+          g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+        }
+      });
+    };
     g.fillStyle = base;
     g.fillRect(0, 0, 256, 256);
     const shade = (f: number, to: string) => '#' + new THREE.Color(base).lerp(new THREE.Color(to), f).getHexString(); // a drawn outline on every edge, with a soft light just inside it
@@ -124,7 +228,8 @@ export const Cubes = {
       else if (side === 2) {
         g.fillRect(109, 0, 38, 256);
         g.fillRect(0, 109, 256, 38);
-        dot(128, 128, 34, 34, rib);
+        dot(128, 128, 42, 42, rib);
+        emblem(tie, 128, 128, 24, rib === '#ffffff' ? ink : '#fffaf0');
       }
     }
     if (side === 0) {
@@ -161,13 +266,20 @@ export const Cubes = {
         line(13, '#2a86c8', () => {
           for (let a = 0; a < 12; a += 0.2) g.lineTo(128 + Math.cos(a) * a * 2.7, 138 + Math.sin(a) * a * 2.7);
         });
-      if (rib) {
-        g.fillStyle = rib;
-        g.beginPath();
-        g.moveTo(128, 186);
-        g.bezierCurveTo(70, 146, 96, 108, 128, 134);
-        g.bezierCurveTo(160, 108, 186, 146, 128, 186);
-        g.fill();
+      if (rib) emblem(tie, 128, 152, 28, rib, rib === '#ffffff' ? ink : undefined);
+      if (k === 'frost' || k === 'thawed') snowflake(128, 148, 24, k === 'frost' ? '#2c7eb0' : '#65b4dc');
+      if (k === 'frost') {
+        g.fillStyle = 'rgba(255,255,255,.55)';
+        for (const [x, y] of [
+          [22, 22],
+          [234, 22],
+          [22, 234],
+          [234, 234]
+        ]) {
+          g.beginPath();
+          g.arc(x, y, 22, 0, 7);
+          g.fill();
+        }
       }
       return;
     }
@@ -253,8 +365,38 @@ export const Cubes = {
         g.closePath();
         g.fill();
       }
-      dot(128, 47, 15, 15, rib);
-      line(4, 'rgba(255,255,255,.7)', () => g.arc(128, 47, 11, 0, 7));
+      dot(128, 47, 19, 19, rib);
+      emblem(tie, 128, 47, 11, rib === '#ffffff' ? ink : '#fffaf0');
+    }
+    if (k === 'frost') {
+      // icy fringe across the top + shivering eyes and chattering mouth
+      g.fillStyle = 'rgba(255,255,255,.72)';
+      g.beginPath();
+      g.moveTo(16, 16);
+      g.lineTo(240, 16);
+      g.lineTo(240, 48);
+      for (let i = 5; i >= 0; i--) g.lineTo(20 + i * 44, i % 2 ? 72 : 44);
+      g.closePath();
+      g.fill();
+      line(11, ink, () => {
+        g.moveTo(64, 104);
+        g.lineTo(96, 118);
+        g.lineTo(64, 132);
+        g.moveTo(192, 104);
+        g.lineTo(160, 118);
+        g.lineTo(192, 132);
+      });
+      cheeks('#75c8ea');
+      line(10, ink, () => {
+        g.moveTo(86, 174);
+        for (let i = 0; i < 6; i++) g.lineTo(93 + i * 14, i % 2 ? 184 : 164);
+      });
+    }
+    if (k === 'thawed') {
+      for (const x of [84, 172]) line(11, ink, () => g.arc(x, 122, 20, Math.PI + 0.25, -0.25));
+      cheeks('#ffb4b4');
+      line(10, ink, () => g.arc(128, 146, 26, 0.35, Math.PI - 0.35));
+      dot(194, 68, 9, 13, '#ffffffcc');
     }
     if (k === 'dizzy') {
       for (const x of [82, 174]) {
@@ -320,8 +462,14 @@ export const Cubes = {
     this.geos.set(look, g);
     return g;
   },
-  look(b: Pick<Block, 'k' | 'tie'>, awake?: boolean): Face {
-    return b.k === 'friend' ? `friend${b.tie! % LOOK.ribbons.length}` : b.k === 'sleepy' && awake ? 'awake' : b.k;
+  look(b: Pick<Block, 'k' | 'tie'>, awake?: boolean, thawed?: boolean): Face {
+    return b.k === 'friend'
+      ? `friend${b.tie! % LOOK.ribbons.length}`
+      : b.k === 'sleepy' && awake
+        ? 'awake'
+        : b.k === 'frost' && thawed
+          ? 'thawed'
+          : b.k;
   },
   turn(d: number, axis?: THREE.Vector3) {
     // the rotation that makes +z point along direction d
@@ -334,8 +482,8 @@ export const Cubes = {
       ? this.turn(p.dir(b, m), new THREE.Vector3(...DIRS[b.cyc![0]]).cross(new THREE.Vector3(...DIRS[b.cyc![1]])))
       : this.turn(b.d);
   },
-  mesh(b: Block, awake: boolean) {
-    const m = new THREE.Mesh(this.geo(this.look(b, awake)), this.mat);
+  mesh(b: Block, awake: boolean, thawed = false) {
+    const m = new THREE.Mesh(this.geo(this.look(b, awake, thawed)), this.mat);
     m.castShadow = m.receiveShadow = true;
     return m;
   }

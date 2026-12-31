@@ -26,7 +26,13 @@ export const Save: SaveData = {
   days: {},
   sound: true,
   buzz: true,
-  modes: { stacks: { done: {}, tries: {} }, snack: { done: {}, tries: {} }, trio: { done: {}, tries: {} }, drop: { best: 0 } },
+  modes: {
+    stacks: { done: {}, tries: {} },
+    snack: { done: {}, tries: {} },
+    trio: { done: {}, tries: {} },
+    starlight: { done: {}, tries: {} },
+    drop: { best: 0 }
+  },
   fam: {},
   fed: {},
   hat: {},
